@@ -1,6 +1,8 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Avalonia.Media.Imaging;
+using Avalonia.Media;
 using FusionCanvas.Application.DesignFiles;
 
 namespace FusionCanvas.App.StageTools;
@@ -23,6 +25,13 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
     private bool _isBusy;
     private string? _errorMessage;
     private GlobalColorRemovalRasterPreview? _preview;
+    private ArtworkPixelRectangle? _sourceBounds;
+    private ArtworkPixelRectangle? _draftBounds;
+    private bool _placementDirty;
+    private Color? _previewBackgroundColor;
+    private double _backgroundRed = 255;
+    private double _backgroundGreen = 255;
+    private double _backgroundBlue = 255;
     private long _previewGeneration;
     private bool _disposed;
 
@@ -31,13 +40,16 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
         Guid itemId,
         Guid assetId,
         string sourceName,
-        bool isReadOnly = false)
+        bool isReadOnly = false,
+        IReadOnlyList<DesignPreviewColorOption>? listingPreviewColors = null)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
         _itemId = itemId;
         _assetId = assetId;
         SourceName = string.IsNullOrWhiteSpace(sourceName) ? "Selected image" : sourceName;
         IsReadOnly = isReadOnly;
+        ListingPreviewColors = new ObservableCollection<PreviewBackgroundColorOptionViewModel>(
+            (listingPreviewColors ?? []).Select(value => new PreviewBackgroundColorOptionViewModel(value)));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -83,6 +95,34 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
     }
 
     public Bitmap? DisplayBitmap => OverlayBitmap ?? SourceBitmap;
+
+    public ObservableCollection<PreviewBackgroundColorOptionViewModel> ListingPreviewColors { get; }
+
+    public bool HasListingPreviewColors => ListingPreviewColors.Count > 0;
+
+    public bool HasNoListingPreviewColors => ListingPreviewColors.Count == 0;
+
+    public Color? PreviewBackgroundColor => _previewBackgroundColor;
+
+    public string PreviewBackgroundHex => _previewBackgroundColor is { } color
+        ? $"#{color.R:X2}{color.G:X2}{color.B:X2}"
+        : "Transparent canvas";
+
+    public double BackgroundRed { get => _backgroundRed; set => SetBackgroundComponent(ref _backgroundRed, value, nameof(BackgroundRed)); }
+    public double BackgroundGreen { get => _backgroundGreen; set => SetBackgroundComponent(ref _backgroundGreen, value, nameof(BackgroundGreen)); }
+    public double BackgroundBlue { get => _backgroundBlue; set => SetBackgroundComponent(ref _backgroundBlue, value, nameof(BackgroundBlue)); }
+
+    public ArtworkPixelRectangle? SourceBounds => _sourceBounds;
+
+    public ArtworkPixelRectangle? DraftBounds => _draftBounds;
+
+    public bool HasVisibleArtwork => _sourceBounds is not null;
+
+    public bool IsPlacementDirty => _placementDirty;
+
+    public bool IsDirty => HasPickedColor || IsPlacementDirty;
+
+    public bool IsArtworkAdjustmentEnabled => HasVisibleArtwork && !IsReadOnly;
 
     public string PickedColorHex
     {
@@ -143,10 +183,9 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
         }
     }
 
-    public bool CanApply => !IsReadOnly
-        && !IsBusy
-        && _pickedColor is not null
-        && _preview is { HasMatches: true, LeavesVisibleArtwork: true };
+    public bool CanApply => !IsReadOnly && !IsBusy
+        && (!IsPlacementDirty || DraftBoundsIntersectCanvas())
+        && (IsPlacementDirty || (_pickedColor is not null && _preview is { HasMatches: true, LeavesVisibleArtwork: true }));
 
     public int MatchedPixelCount => _preview?.MatchedPixelCount ?? 0;
 
@@ -161,9 +200,21 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
                 return "Updating the removal preview…";
             }
 
+            if (!HasVisibleArtwork)
+            {
+                return "No visible artwork was found in this image.";
+            }
+
+            if (IsPlacementDirty && !DraftBoundsIntersectCanvas())
+            {
+                return "The artwork is outside the image canvas. Move it back before applying.";
+            }
+
             if (!HasPickedColor)
             {
-                return "Pick a visible color from the image or enter a hex color.";
+                return IsPlacementDirty
+                    ? "Artwork placement changed. Apply to save the edit, or choose a color to remove."
+                    : "Drag the blue bounds to move or scale the artwork. Ctrl-click a visible pixel or enter a hex color to remove it.";
             }
 
             if (_preview is null)
@@ -216,6 +267,23 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
         try
         {
             ReplaceSourceBitmap(result.Content);
+            var inspection = await _service.InspectArtworkAsync(_itemId, _assetId, cancellationToken).ConfigureAwait(true);
+            if (!inspection.Succeeded || inspection.Inspection is null)
+            {
+                ErrorMessage = inspection.Error;
+                return GlobalColorRemovalSourceResult.Failure(inspection.Error ?? "The artwork bounds could not be inspected.");
+            }
+
+            _sourceBounds = inspection.Inspection.VisibleBounds;
+            _draftBounds = _sourceBounds;
+            _placementDirty = false;
+            OnPropertyChanged(nameof(SourceBounds));
+            OnPropertyChanged(nameof(DraftBounds));
+            OnPropertyChanged(nameof(HasVisibleArtwork));
+            OnPropertyChanged(nameof(IsArtworkAdjustmentEnabled));
+            OnPropertyChanged(nameof(IsPlacementDirty));
+            OnPropertyChanged(nameof(CanApply));
+            OnPropertyChanged(nameof(StatusMessage));
             ErrorMessage = null;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -264,7 +332,7 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
 
     public async Task<GlobalColorRemovalApplyResult> ApplyAsync(CancellationToken cancellationToken = default)
     {
-        if (!CanApply || _pickedColor is not { } color)
+        if (!CanApply)
         {
             return GlobalColorRemovalApplyResult.Failure(StatusMessage);
         }
@@ -275,10 +343,14 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
         ErrorMessage = null;
         try
         {
-            var result = await _service.ApplyAsync(
+            var parameters = _pickedColor is { } color && _preview is { HasMatches: true, LeavesVisibleArtwork: true }
+                ? new GlobalColorRemovalParameters(color, _tolerancePercent / 100d)
+                : null;
+            var result = await _service.ApplyEditsAsync(
                 _itemId,
                 _assetId,
-                new GlobalColorRemovalParameters(color, _tolerancePercent / 100d),
+                parameters,
+                IsPlacementDirty ? _draftBounds : null,
                 applyCts.Token).ConfigureAwait(true);
             if (!result.Succeeded)
             {
@@ -287,16 +359,19 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
             }
 
             Applied?.Invoke(this, result);
+            _placementDirty = false;
+            OnPropertyChanged(nameof(IsPlacementDirty));
+            OnPropertyChanged(nameof(IsDirty));
             return result;
         }
         catch (OperationCanceledException) when (applyCts.IsCancellationRequested)
         {
-            ErrorMessage = "Color removal was cancelled.";
+            ErrorMessage = "The image edit was cancelled.";
             return GlobalColorRemovalApplyResult.Failure(ErrorMessage);
         }
         catch (Exception exception)
         {
-            ErrorMessage = $"Color removal failed. {exception.Message}";
+            ErrorMessage = $"The image edit failed. {exception.Message}";
             return GlobalColorRemovalApplyResult.Failure(ErrorMessage);
         }
         finally
@@ -308,6 +383,76 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
 
             applyCts.Dispose();
             IsBusy = false;
+        }
+    }
+
+    public void UpdateArtworkAdjustmentBounds(ArtworkPixelRectangle bounds)
+    {
+        if (IsReadOnly || IsBusy || !HasVisibleArtwork || !bounds.IsFinitePositive)
+            return;
+
+        _draftBounds = bounds;
+        _placementDirty = bounds != _sourceBounds;
+        OnPropertyChanged(nameof(DraftBounds));
+        OnPropertyChanged(nameof(IsPlacementDirty));
+        OnPropertyChanged(nameof(IsDirty));
+        OnPropertyChanged(nameof(CanApply));
+        OnPropertyChanged(nameof(StatusMessage));
+    }
+
+    public void SelectListingPreviewColor(string? hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex)) return;
+        try
+        {
+            SetPreviewBackgroundColor(Color.Parse(hex));
+        }
+        catch (FormatException)
+        {
+            ErrorMessage = "This Listing Color does not have a usable RGB display value.";
+        }
+    }
+
+    private void SetBackgroundComponent(ref double component, double value, string propertyName)
+    {
+        var normalized = Math.Clamp(Math.Round(value, MidpointRounding.AwayFromZero), 0, 255);
+        if (Math.Abs(component - normalized) < 0.001) return;
+        component = normalized;
+        OnPropertyChanged(propertyName);
+        SetPreviewBackgroundColor(Color.FromRgb((byte)_backgroundRed, (byte)_backgroundGreen, (byte)_backgroundBlue));
+    }
+
+    private void SetPreviewBackgroundColor(Color color)
+    {
+        color = Color.FromRgb(color.R, color.G, color.B);
+        if (_previewBackgroundColor != color)
+        {
+            _previewBackgroundColor = color;
+            OnPropertyChanged(nameof(PreviewBackgroundColor));
+            OnPropertyChanged(nameof(PreviewBackgroundHex));
+        }
+
+        _backgroundRed = color.R;
+        _backgroundGreen = color.G;
+        _backgroundBlue = color.B;
+        OnPropertyChanged(nameof(BackgroundRed));
+        OnPropertyChanged(nameof(BackgroundGreen));
+        OnPropertyChanged(nameof(BackgroundBlue));
+        foreach (var option in ListingPreviewColors)
+            option.SetSelected(HasSameRgb(option.Hex, color));
+    }
+
+    private static bool HasSameRgb(string? hex, Color color)
+    {
+        if (string.IsNullOrWhiteSpace(hex)) return false;
+        try
+        {
+            var candidate = Color.Parse(hex);
+            return candidate.R == color.R && candidate.G == color.G && candidate.B == color.B;
+        }
+        catch (FormatException)
+        {
+            return false;
         }
     }
 
@@ -348,6 +493,7 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
         OnPropertyChanged(nameof(WarningMessage));
         OnPropertyChanged(nameof(StatusMessage));
         OnPropertyChanged(nameof(CanApply));
+        OnPropertyChanged(nameof(IsDirty));
     }
 
     private void QueuePreviewRefresh()
@@ -446,6 +592,14 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
         _overlayStream = new MemoryStream(bytes, writable: false);
         OverlayBitmap = new Bitmap(_overlayStream);
     }
+
+    private bool DraftBoundsIntersectCanvas() =>
+        _draftBounds is { } bounds
+        && SourceBitmap is { } bitmap
+        && bounds.X < bitmap.PixelSize.Width
+        && bounds.X + bounds.Width > 0
+        && bounds.Y < bitmap.PixelSize.Height
+        && bounds.Y + bounds.Height > 0;
 
     private void OnPropertyChanged([CallerMemberName] string? name = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));

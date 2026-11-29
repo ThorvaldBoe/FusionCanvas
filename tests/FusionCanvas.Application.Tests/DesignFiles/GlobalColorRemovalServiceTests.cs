@@ -42,7 +42,7 @@ public sealed class GlobalColorRemovalServiceTests
         var derived = Assert.Single(repository.Snapshot.Assets, asset => asset.Id == fixture.DerivedAssetId);
         Assert.Equal(AssetKind.ExportedImage, derived.Kind);
         Assert.Contains(repository.Snapshot.AssetLinks, link => link.AssetId == fixture.DerivedAssetId && link.EntityId == fixture.Item.Id);
-        Assert.Equal("assets/design - color removed.png", result.Asset.WorkspaceRelativePath);
+        Assert.Equal("assets/design - edited.png", result.Asset.WorkspaceRelativePath);
         Assert.Equal(1, files.SaveCount);
     }
 
@@ -79,6 +79,45 @@ public sealed class GlobalColorRemovalServiceTests
         var assignment = Assert.Single(repository.Snapshot.DesignSlotAssignments);
         Assert.Equal(fixture.DerivedAssetId, assignment.AssetId);
         Assert.Contains(repository.Snapshot.Assets, asset => asset.Id == fixture.SourceAsset.Id);
+    }
+
+    [Fact]
+    public async Task ApplyEditsAsync_CombinesColorRemovalAndPlacementIntoOneSavedResult()
+    {
+        var fixture = Fixture.Create();
+        var rowId = Guid.NewGuid();
+        var areaId = Guid.NewGuid();
+        var repository = new MemoryRepository(fixture.Snapshot with
+        {
+            DesignVariantRows = [new DesignVariantRow(rowId, fixture.Item.Id, true, 0)],
+            DesignSlotAssignments = [new DesignSlotAssignment(rowId, areaId, fixture.SourceAsset.Id)]
+        });
+        var files = new MemoryFiles();
+        var artworkProcessor = new StubArtworkImageProcessor();
+        var service = new GlobalColorRemovalService(
+            repository,
+            files,
+            files,
+            new StubProcessor { ApplyResult = new GlobalColorRemovalRasterResult([3, 4], 1, 1, 1, 2) },
+            artworkImageProcessor: artworkProcessor,
+            newId: () => fixture.DerivedAssetId);
+
+        var targetBounds = new ArtworkPixelRectangle(3, 4, 5, 6);
+        var result = await service.ApplyEditsAsync(
+            fixture.Item.Id,
+            fixture.SourceAsset.Id,
+            new GlobalColorRemovalParameters(new(10, 20, 30), 0.2),
+            targetBounds,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Equal(1, result.MatchedPixelCount);
+        Assert.Equal(new byte[] { 3, 4 }, artworkProcessor.TransformInput);
+        Assert.Equal(targetBounds, artworkProcessor.TargetBounds);
+        Assert.Equal(1, files.SaveCount);
+        Assert.Equal(new byte[] { 9, 8 }, files.LastSavedContent);
+        Assert.Contains(repository.Snapshot.Assets, asset => asset.Id == fixture.SourceAsset.Id);
+        Assert.Equal(fixture.DerivedAssetId, Assert.Single(repository.Snapshot.DesignSlotAssignments).AssetId);
     }
 
     [Fact]
@@ -154,7 +193,7 @@ public sealed class GlobalColorRemovalServiceTests
 
         Assert.False(result.Succeeded);
         Assert.Contains("could not be added", result.Error, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("assets/design - color removed.png", files.DeletedPaths);
+        Assert.Contains("assets/design - edited.png", files.DeletedPaths);
         Assert.Equal(fixture.Snapshot, repository.Snapshot);
     }
 
@@ -202,7 +241,7 @@ public sealed class GlobalColorRemovalServiceTests
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
-        await Assert.ThrowsAsync<OperationCanceledException>(() => service.ApplyAsync(
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ApplyAsync(
             fixture.Item.Id,
             fixture.SourceAsset.Id,
             new GlobalColorRemovalParameters(new(0, 0, 0), 0),
@@ -242,6 +281,24 @@ public sealed class GlobalColorRemovalServiceTests
             Task.FromResult<GlobalColorRemovalColor?>(new(0, 0, 0));
     }
 
+    private sealed class StubArtworkImageProcessor : IArtworkImageProcessor
+    {
+        public byte[]? TransformInput { get; private set; }
+        public ArtworkPixelRectangle? TargetBounds { get; private set; }
+
+        public Task<ArtworkImageInspection> InspectAsync(Stream source, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new ArtworkImageInspection(10, 10, new ArtworkPixelRectangle(1, 1, 2, 2)));
+
+        public async Task<byte[]> TransformAsync(Stream source, ArtworkPixelRectangle sourceBounds, ArtworkPixelRectangle targetBounds, CancellationToken cancellationToken = default)
+        {
+            using var content = new MemoryStream();
+            await source.CopyToAsync(content, cancellationToken);
+            TransformInput = content.ToArray();
+            TargetBounds = targetBounds;
+            return [9, 8];
+        }
+    }
+
     private sealed class MemoryRepository(WorkspaceSnapshot initial) : IWorkspaceRepository
     {
         public WorkspaceSnapshot Snapshot { get; private set; } = initial;
@@ -265,6 +322,7 @@ public sealed class GlobalColorRemovalServiceTests
     {
         public string WorkspaceRoot => "workspace";
         public int SaveCount { get; private set; }
+        public byte[]? LastSavedContent { get; private set; }
         public List<string> DeletedPaths { get; } = [];
 
         public string ResolvePath(string workspaceRelativePath) => Path.Combine(WorkspaceRoot, workspaceRelativePath);
@@ -283,6 +341,9 @@ public sealed class GlobalColorRemovalServiceTests
         public Task<ManagedWorkspaceFile> SaveAsync(string fileName, AssetKind kind, Stream content, CancellationToken cancellationToken = default)
         {
             SaveCount++;
+            using var buffer = new MemoryStream();
+            content.CopyTo(buffer);
+            LastSavedContent = buffer.ToArray();
             return Task.FromResult(new ManagedWorkspaceFile(fileName, kind, $"assets/{fileName}", ResolvePath($"assets/{fileName}"), string.Empty));
         }
 

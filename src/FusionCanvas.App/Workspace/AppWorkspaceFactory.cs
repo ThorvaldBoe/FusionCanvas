@@ -157,7 +157,8 @@ public static class AppWorkspaceFactory
             fileStore,
             fileStore,
             new ImageSharpGlobalColorRemovalProcessor(),
-            contentRiskReviews);
+            contentRiskReviews,
+            artworkImageProcessor: new ImageSharpArtworkImageProcessor());
         var sllDocumentCodec = new SllDocumentCodec();
         var nichePopulation = new NichePopulationService(ai);
         var ideationAccess = new ConfiguredIdeationAccessStatus(ai);

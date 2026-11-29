@@ -12,6 +12,11 @@ public interface IGlobalColorRemovalService
         Guid assetId,
         CancellationToken cancellationToken = default);
 
+    Task<ArtworkInspectionResult> InspectArtworkAsync(
+        Guid itemId,
+        Guid assetId,
+        CancellationToken cancellationToken = default);
+
     Task<GlobalColorRemovalSampleResult> SampleColorAsync(
         Guid itemId,
         Guid assetId,
@@ -29,5 +34,12 @@ public interface IGlobalColorRemovalService
         Guid itemId,
         Guid assetId,
         GlobalColorRemovalParameters parameters,
+        CancellationToken cancellationToken = default);
+
+    Task<GlobalColorRemovalApplyResult> ApplyEditsAsync(
+        Guid itemId,
+        Guid assetId,
+        GlobalColorRemovalParameters? parameters,
+        ArtworkPixelRectangle? targetBounds,
         CancellationToken cancellationToken = default);
 }

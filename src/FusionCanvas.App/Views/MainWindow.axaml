@@ -1918,13 +1918,13 @@
                                                        Classes="compactAction"
                                                       ToolTip.Tip="Download a copy of this final design artwork"
                                                       AutomationProperties.Name="Download final design artwork" />
-                                              <Button Content="Remove color" Click="OnRemoveColorFromImage"
+                                              <Button Content="Edit" Click="OnRemoveColorFromImage"
                                                       Tag="{Binding .}"
                                                       IsEnabled="{Binding CanRemoveColor}"
                                                        Classes="compactAction"
-                                                      ToolTip.Tip="Remove a color globally from this final design artwork"
+                                                      ToolTip.Tip="Edit this final design artwork"
                                                       ToolTip.ShowOnDisabled="True"
-                                                      AutomationProperties.Name="Remove a color globally" />
+                                                      AutomationProperties.Name="Edit final design artwork" />
                                             </StackPanel>
                                             <Button Content="Remove" IsEnabled="{Binding !IsReadOnly}"
                                                     Tag="{Binding .}"
@@ -2018,13 +2018,13 @@
                                             Tag="{Binding .}"
                                             IsEnabled="{Binding CanExport}"
                                              Classes="compactAction" />
-                                    <Button Content="Remove color" Click="OnRemoveColorFromImage"
+                                    <Button Content="Edit" Click="OnRemoveColorFromImage"
                                             Tag="{Binding .}"
                                             IsEnabled="{Binding CanRemoveColor}"
                                              Classes="compactAction"
                                             ToolTip.Tip="{Binding ColorRemovalAvailabilityMessage}"
                                             ToolTip.ShowOnDisabled="True"
-                                            AutomationProperties.Name="Remove a color globally" />
+                                            AutomationProperties.Name="Edit supporting artwork" />
                                     <Button Content="Remove" IsEnabled="{Binding !IsReadOnly}"
                                             Tag="{Binding .}"
                                             Click="OnRemoveSupportingImage"

@@ -3,7 +3,7 @@
         xmlns:stageTools="using:FusionCanvas.App.StageTools"
         x:Class="FusionCanvas.App.StageTools.GlobalColorRemovalWindow"
         x:DataType="stageTools:GlobalColorRemovalViewModel"
-        Title="Remove Color"
+        Title="Edit"
         Width="{DynamicResource Token.Window.ToolWidth}"
         Height="{DynamicResource Token.Window.ToolHeight}"
         MinWidth="{DynamicResource Token.Window.ToolMinWidth}"
@@ -15,13 +15,13 @@
         Margin="{DynamicResource Token.Layout.PageInset}"
         RowSpacing="{DynamicResource Token.Spacing.SectionGap}">
     <StackPanel Spacing="{DynamicResource Token.Spacing.CompactGap}">
-      <TextBlock Text="Remove a color globally"
+      <TextBlock Text="Edit artwork"
                  FontSize="{DynamicResource Token.Typography.ToolTitle}"
                  FontWeight="SemiBold"
                  Foreground="{DynamicResource Token.Color.TextStrong}" />
       <TextBlock Text="{Binding SourceName, StringFormat='Source: {0}'}"
                  Foreground="{DynamicResource Token.Color.TextSecondary}" />
-      <TextBlock Text="Matching colors will be removed everywhere in the image, including artwork details."
+      <TextBlock Text="Color removal affects every matching pixel, including artwork details. The original image remains available."
                  TextWrapping="Wrap"
                  FontSize="{DynamicResource Token.Typography.Helper}"
                  Foreground="{DynamicResource Token.Color.Warning}" />
@@ -35,19 +35,77 @@
               BorderThickness="{DynamicResource Token.Border.Default}"
               CornerRadius="{DynamicResource Token.Radius.Card}"
               Padding="{DynamicResource Token.Layout.PreviewPadding}">
-        <Image x:Name="PreviewImage"
-               Source="{Binding DisplayBitmap}"
-               Stretch="Uniform"
-               Focusable="True"
-               PointerPressed="OnPreviewPointerPressed"
-               AutomationProperties.Name="Color removal image preview" />
+        <Grid>
+          <stageTools:ArtworkCheckerboardSurface Source="{Binding DisplayBitmap}"
+                                                 BackgroundColor="{Binding PreviewBackgroundColor}"
+                                                 IsHitTestVisible="False" />
+          <stageTools:ArtworkAdjustmentSurface x:Name="AdjustmentSurface"
+                                               Source="{Binding DisplayBitmap}"
+                                               SourceBounds="{Binding SourceBounds}"
+                                               DraftBounds="{Binding DraftBounds}"
+                                               IsAdjustmentMode="{Binding HasVisibleArtwork}"
+                                               IsEditable="{Binding IsArtworkAdjustmentEnabled}"
+                                               AutomationProperties.Name="Artwork placement and color selection surface" />
+        </Grid>
       </Border>
 
       <StackPanel Grid.Column="1" Spacing="{DynamicResource Token.Spacing.GroupGap}">
+        <Expander Header="Display background" IsExpanded="False">
+          <StackPanel Spacing="{DynamicResource Token.Spacing.CompactGap}">
+            <TextBlock Text="{Binding PreviewBackgroundHex}"
+                       Foreground="{DynamicResource Token.Color.TextSecondary}"
+                       AutomationProperties.Name="Preview background RGB value" />
+            <Grid ColumnDefinitions="16,*,36" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="2">
+              <TextBlock Text="R" VerticalAlignment="Center" />
+              <Slider Grid.Column="1" Minimum="0" Maximum="255" TickFrequency="1" Value="{Binding BackgroundRed, Mode=TwoWay}" AutomationProperties.Name="Preview background red" />
+              <TextBlock Grid.Column="2" Text="{Binding BackgroundRed, StringFormat='{}{0:0}'}" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="1" Text="G" VerticalAlignment="Center" />
+              <Slider Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="255" TickFrequency="1" Value="{Binding BackgroundGreen, Mode=TwoWay}" AutomationProperties.Name="Preview background green" />
+              <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding BackgroundGreen, StringFormat='{}{0:0}'}" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="2" Text="B" VerticalAlignment="Center" />
+              <Slider Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="255" TickFrequency="1" Value="{Binding BackgroundBlue, Mode=TwoWay}" AutomationProperties.Name="Preview background blue" />
+              <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding BackgroundBlue, StringFormat='{}{0:0}'}" VerticalAlignment="Center" />
+            </Grid>
+            <TextBlock Text="Offered colors" FontWeight="SemiBold" />
+            <TextBlock Text="Select Listing Colors to show color tiles."
+                       IsVisible="{Binding HasNoListingPreviewColors}"
+                       FontSize="{DynamicResource Token.Typography.Helper}"
+                       Foreground="{DynamicResource Token.Color.TextSecondary}" />
+            <ScrollViewer MaxHeight="112" VerticalScrollBarVisibility="Auto">
+              <ItemsControl ItemsSource="{Binding ListingPreviewColors}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="stageTools:PreviewBackgroundColorOptionViewModel">
+                    <Button Tag="{Binding Hex}"
+                            Click="OnSelectDisplayColorClick"
+                            IsEnabled="{Binding IsAvailable}"
+                            ToolTip.Tip="{Binding ToolTip}"
+                            ToolTip.ShowOnDisabled="True"
+                            AutomationProperties.Name="{Binding Name, StringFormat='Preview on {0}'}"
+                            Margin="2"
+                            Padding="2">
+                      <Grid>
+                        <Border Width="34" Height="20" Background="{Binding SwatchBrush}"
+                                BorderBrush="{DynamicResource Token.Color.Border}"
+                                BorderThickness="1" />
+                        <TextBlock Text="✓" IsVisible="{Binding IsSelected}"
+                                   HorizontalAlignment="Right" VerticalAlignment="Top"
+                                   FontSize="10" FontWeight="Bold"
+                                   Foreground="{DynamicResource Token.Color.TextStrong}" />
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </StackPanel>
+        </Expander>
         <TextBlock Text="Pick a color"
                    FontWeight="SemiBold"
                    Foreground="{DynamicResource Token.Color.TextStrong}" />
-        <TextBlock Text="Click a visible pixel in the preview, or enter a color directly."
+        <TextBlock Text="Ctrl-click a visible pixel in the preview, or enter a color directly. Drag the blue bounds to move the artwork; drag its handle to scale proportionally."
                    TextWrapping="Wrap"
                    FontSize="{DynamicResource Token.Typography.Helper}"
                    Foreground="{DynamicResource Token.Color.TextSecondary}" />
@@ -97,13 +155,13 @@
               Click="OnCancelClick"
               MinWidth="{DynamicResource Token.Control.ActionMinWidth}"
               Classes="secondary"
-              AutomationProperties.Name="Cancel color removal" />
+              AutomationProperties.Name="Cancel image edits" />
       <Button Content="Apply"
               Click="OnApplyClick"
               IsEnabled="{Binding CanApply}"
               MinWidth="{DynamicResource Token.Control.ActionMinWidth}"
               Classes="primary"
-              AutomationProperties.Name="Apply global color removal" />
+              AutomationProperties.Name="Apply image edits" />
     </StackPanel>
   </Grid>
   <Window.Styles>

@@ -71,7 +71,7 @@ public sealed class DesignSlotViewModel : INotifyPropertyChanged, IDisposable
     public bool IsReadOnly { get; }
     public bool CanRemoveColor => _canRemoveColor;
     public string ColorRemovalAvailabilityMessage => CanRemoveColor
-        ? "Remove a color globally"
+        ? "Edit"
         : _colorRemovalUnavailableReason ?? "Global color removal is unavailable for this image.";
     public bool IsGenerated { get; }
     public string? ArtworkWarning { get; }

@@ -1034,6 +1034,7 @@ public class DesignStageServiceTests
         var blackId = Guid.NewGuid();
         var navyId = Guid.NewGuid();
         var heatherGrayId = Guid.NewGuid();
+        var rowId = Guid.NewGuid();
         var snapshot = SeedWithProduct();
         var legacyOffering = snapshot.FulfillmentOfferings[0];
         var item = new Item(itemId, StoreId, null, null, "Item", null, ItemStatus.Draft, WorkflowStage.Design, false, Now, Now, "{}");
@@ -1048,9 +1049,15 @@ public class DesignStageServiceTests
             OfferingOptions = [new OfferingOption(colorOptionId, offeringId, OptionKind.Color, "Colors", 0)],
             OfferingOptionValues =
             [
-                new OfferingOptionValue(blackId, colorOptionId, offeringId, "Black", 0),
-                new OfferingOptionValue(navyId, colorOptionId, offeringId, "Navy", 1),
-                new OfferingOptionValue(heatherGrayId, colorOptionId, offeringId, "Heather Gray", 2)
+                new OfferingOptionValue(blackId, colorOptionId, offeringId, "Black", 0, metadataJson: "{\"hex\":\"#000000\"}"),
+                new OfferingOptionValue(navyId, colorOptionId, offeringId, "Navy", 1, metadataJson: "{\"hex\":\"#000080\"}"),
+                new OfferingOptionValue(heatherGrayId, colorOptionId, offeringId, "Heather Gray", 2, metadataJson: "{\"hex\":\"bad\"}")
+            ],
+            DesignVariantRows = [new DesignVariantRow(rowId, itemId, true, 0)],
+            ListingColorSelections =
+            [
+                new ListingColorSelection(itemId, navyId, rowId, 0),
+                new ListingColorSelection(itemId, heatherGrayId, rowId, 1)
             ],
             OfferingVariants =
             [
@@ -1063,6 +1070,9 @@ public class DesignStageServiceTests
         var state = await New(new InMemoryWorkspaceRepository(snapshot)).LoadDesignStageStateAsync(itemId, TestContext.Current.CancellationToken);
 
         Assert.Empty(state.AvailableColors); // Catalog Colors are surfaced in Listing.
+        Assert.Collection(state.ListingPreviewColors,
+            navy => { Assert.Equal("Navy", navy.Name); Assert.Equal("#000080", navy.ApproximateHex); },
+            gray => { Assert.Equal("Heather Gray", gray.Name); Assert.Null(gray.ApproximateHex); });
     }
 
     [Fact]
