@@ -138,6 +138,24 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
             _pickedColorHex = normalized;
             OnPropertyChanged();
             OnPropertyChanged(nameof(CanUseHexColor));
+            if (GlobalColorRemovalColor.TryParse(normalized, out var color))
+            {
+                SetPickedColor(color, updateText: false);
+            }
+            else if (_pickedColor is not null)
+            {
+                _pickedColor = null;
+                ClearColorPreview();
+                OnPropertyChanged(nameof(HasPickedColor));
+                OnPropertyChanged(nameof(WarningMessage));
+                OnPropertyChanged(nameof(StatusMessage));
+                OnPropertyChanged(nameof(CanApply));
+                OnPropertyChanged(nameof(IsDirty));
+            }
+            else
+            {
+                CancelPendingPreview();
+            }
         }
     }
 
@@ -185,7 +203,10 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
 
     public bool CanApply => !IsReadOnly && !IsBusy
         && (!IsPlacementDirty || DraftBoundsIntersectCanvas())
-        && (IsPlacementDirty || (_pickedColor is not null && _preview is { HasMatches: true, LeavesVisibleArtwork: true }));
+        && (HasValidColorPreview || (IsPlacementDirty && _pickedColor is null));
+
+    private bool HasValidColorPreview => _pickedColor is not null
+        && _preview is { HasMatches: true, LeavesVisibleArtwork: true };
 
     public int MatchedPixelCount => _preview?.MatchedPixelCount ?? 0;
 
@@ -219,7 +240,7 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
 
             if (_preview is null)
             {
-                return "Choose a color to preview the pixels that will be removed.";
+                return "Preparing the removal preview for the selected color…";
             }
 
             if (!_preview.HasMatches)
@@ -486,8 +507,27 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
 
     private void SetPickedColor(GlobalColorRemovalColor color)
     {
+        SetPickedColor(color, updateText: true);
+    }
+
+    private void SetPickedColor(GlobalColorRemovalColor color, bool updateText)
+    {
+        var colorChanged = _pickedColor != color;
         _pickedColor = color;
-        PickedColorHex = color.ToHex();
+        var normalizedHex = color.ToHex();
+        if (updateText && !string.Equals(_pickedColorHex, normalizedHex, StringComparison.Ordinal))
+        {
+            _pickedColorHex = normalizedHex;
+            OnPropertyChanged(nameof(PickedColorHex));
+            OnPropertyChanged(nameof(CanUseHexColor));
+        }
+
+        if (colorChanged)
+        {
+            ClearColorPreview();
+            QueuePreviewRefresh();
+        }
+
         ErrorMessage = null;
         OnPropertyChanged(nameof(HasPickedColor));
         OnPropertyChanged(nameof(WarningMessage));
@@ -503,7 +543,27 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
             return;
         }
 
+        ClearColorPreview();
         _ = RefreshPreviewAsync(debounce: true, _lifetimeCts.Token);
+    }
+
+    private void ClearColorPreview()
+    {
+        CancelPendingPreview();
+        _preview = null;
+        OverlayBitmap = null;
+        OnPropertyChanged(nameof(HasPreview));
+        OnPropertyChanged(nameof(MatchedPixelCount));
+        OnPropertyChanged(nameof(VisiblePixelCount));
+        OnPropertyChanged(nameof(StatusMessage));
+        OnPropertyChanged(nameof(CanApply));
+    }
+
+    private void CancelPendingPreview()
+    {
+        _previewCts?.Cancel();
+        Interlocked.Increment(ref _previewGeneration);
+        IsBusy = _applyCts is not null;
     }
 
     private async Task RefreshPreviewAsync(bool debounce, CancellationToken cancellationToken)

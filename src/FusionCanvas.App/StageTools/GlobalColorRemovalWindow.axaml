@@ -105,12 +105,12 @@
         <TextBlock Text="Pick a color"
                    FontWeight="SemiBold"
                    Foreground="{DynamicResource Token.Color.TextStrong}" />
-        <TextBlock Text="Ctrl-click a visible pixel in the preview, or enter a color directly. Drag the blue bounds to move the artwork; drag its handle to scale proportionally."
+        <TextBlock Text="Click a visible pixel to pick its color, or enter a hex color. Drag the blue bounds to move the artwork; drag its handle to scale proportionally."
                    TextWrapping="Wrap"
                    FontSize="{DynamicResource Token.Typography.Helper}"
                    Foreground="{DynamicResource Token.Color.TextSecondary}" />
         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Token.Spacing.InlineGap}">
-          <TextBox Text="{Binding PickedColorHex, Mode=TwoWay}"
+          <TextBox Text="{Binding PickedColorHex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                    PlaceholderText="#RRGGBB"
                    Width="{DynamicResource Token.Control.ColorInputWidth}"
                    AutomationProperties.Name="Selected color hex value" />

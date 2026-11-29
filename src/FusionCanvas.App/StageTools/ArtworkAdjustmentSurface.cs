@@ -24,6 +24,7 @@ public sealed class ArtworkAdjustmentSurface : Control
     private PointerOperation _pointerOperation;
     private Point _pointerStart;
     private ArtworkPixelRectangle _boundsAtPointerStart;
+    private bool _pointerMoved;
     private bool _keyboardResizeMode;
 
     public ArtworkAdjustmentSurface()
@@ -98,12 +99,11 @@ public sealed class ArtworkAdjustmentSurface : Control
         if (pixelPoint is null) return;
         if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
-            if (pixelPoint.Value.X >= 0 && pixelPoint.Value.Y >= 0 && Source is not null
-                && pixelPoint.Value.X < Source.PixelSize.Width && pixelPoint.Value.Y < Source.PixelSize.Height)
-                ColorPickRequested?.Invoke(this, new ArtworkPixelPointEventArgs((int)pixelPoint.Value.X, (int)pixelPoint.Value.Y));
+            RequestColorPick(pixelPoint.Value);
             e.Handled = true;
             return;
         }
+
         var hitRadius = HandleRadius / GetImageScale();
         var handleX = bounds.X + bounds.Width;
         var handleY = bounds.Y + bounds.Height;
@@ -112,11 +112,16 @@ public sealed class ArtworkAdjustmentSurface : Control
         else if (pixelPoint.Value.X >= bounds.X && pixelPoint.Value.X <= handleX && pixelPoint.Value.Y >= bounds.Y && pixelPoint.Value.Y <= handleY)
             _pointerOperation = PointerOperation.Move;
         else
+        {
+            RequestColorPick(pixelPoint.Value);
+            e.Handled = true;
             return;
+        }
 
         Focus();
         _pointerStart = pixelPoint.Value;
         _boundsAtPointerStart = bounds;
+        _pointerMoved = false;
         e.Pointer.Capture(this);
         e.Handled = true;
     }
@@ -131,6 +136,11 @@ public sealed class ArtworkAdjustmentSurface : Control
         if (current is null) return;
         var dx = current.Value.X - _pointerStart.X;
         var dy = current.Value.Y - _pointerStart.Y;
+        var movementThreshold = 3 / GetImageScale();
+        if (!_pointerMoved && dx * dx + dy * dy <= movementThreshold * movementThreshold)
+            return;
+
+        _pointerMoved = true;
         var updated = _pointerOperation == PointerOperation.Move
             ? _boundsAtPointerStart with { X = _boundsAtPointerStart.X + dx, Y = _boundsAtPointerStart.Y + dy }
             : ResizeProportionally(_boundsAtPointerStart, dx, dy);
@@ -142,9 +152,43 @@ public sealed class ArtworkAdjustmentSurface : Control
     {
         base.OnPointerReleased(e);
         if (_pointerOperation == PointerOperation.None) return;
+        var wasClick = _pointerOperation == PointerOperation.Move && !_pointerMoved;
         _pointerOperation = PointerOperation.None;
         e.Pointer.Capture(null);
+        if (wasClick)
+        {
+            var point = ToPixelPoint(e.GetPosition(this));
+            if (point is not null)
+                RequestColorPick(point.Value);
+        }
         e.Handled = true;
+    }
+
+    private void RequestColorPick(Point canvasPoint)
+    {
+        if (Source is null
+            || canvasPoint.X < 0
+            || canvasPoint.Y < 0
+            || canvasPoint.X >= Source.PixelSize.Width
+            || canvasPoint.Y >= Source.PixelSize.Height)
+            return;
+
+        var sourcePoint = canvasPoint;
+        if (SourceBounds is ArtworkPixelRectangle sourceBounds
+            && DraftBounds is ArtworkPixelRectangle targetBounds
+            && targetBounds.Width > 0
+            && targetBounds.Height > 0
+            && canvasPoint.X >= targetBounds.X
+            && canvasPoint.X <= targetBounds.X + targetBounds.Width
+            && canvasPoint.Y >= targetBounds.Y
+            && canvasPoint.Y <= targetBounds.Y + targetBounds.Height)
+        {
+            sourcePoint = new Point(
+                sourceBounds.X + (canvasPoint.X - targetBounds.X) * sourceBounds.Width / targetBounds.Width,
+                sourceBounds.Y + (canvasPoint.Y - targetBounds.Y) * sourceBounds.Height / targetBounds.Height);
+        }
+
+        ColorPickRequested?.Invoke(this, new ArtworkPixelPointEventArgs((int)sourcePoint.X, (int)sourcePoint.Y));
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
