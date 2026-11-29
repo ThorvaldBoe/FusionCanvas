@@ -87,9 +87,9 @@
                          TextWrapping="Wrap" Foreground="{DynamicResource WarningTextBrush}" />
             </StackPanel>
             <ComboBox Grid.Column="1" Width="150" ItemsSource="{Binding CoverageGroupingStrategies}"
-                      SelectedItem="{Binding CoverageGroupingStrategy, Mode=TwoWay}" IsEnabled="{Binding CanEdit}"
+                      SelectedItem="{Binding CoverageGroupingStrategy, Mode=TwoWay}" IsEnabled="{Binding CanEditCoveragePlan}"
                       AutomationProperties.Name="Coverage grouping strategy" />
-            <Button Grid.Column="2" Content="Refresh plan" Command="{Binding GenerateCoveragePlanCommand}" Classes="secondary"
+            <Button Grid.Column="2" Content="Refresh plan" Command="{Binding GenerateCoveragePlanCommand}" IsEnabled="{Binding CanEditCoveragePlan}" Classes="secondary"
                     AutomationProperties.Name="Refresh mockup coverage plan" />
           </Grid>
           <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Token.Spacing.ControlGap}">
@@ -104,13 +104,22 @@
           <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                         AutomationProperties.Name="Mockup coverage requirements">
             <ItemsControl ItemsSource="{Binding CoverageRequirements}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                  <Border Padding="{DynamicResource Token.Layout.Padding.Uniform.Inline}" Margin="{DynamicResource Token.Layout.Margin.HorizontalVertical.None.Micro}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+                  <Border Height="60" Padding="{DynamicResource Token.Layout.Padding.Uniform.Inline}" Margin="{DynamicResource Token.Layout.Margin.HorizontalVertical.None.Micro}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
                     <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="{DynamicResource Token.Spacing.ControlGap}">
                       <StackPanel Spacing="{DynamicResource Token.Spacing.Gap.Hairline}">
-                        <TextBlock Text="{Binding VariantSummary}" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding Explanation}" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        <TextBlock Text="{Binding VariantSummary}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding VariantSummary}" AutomationProperties.Name="Coverage requirement variants"
+                                   AutomationProperties.HelpText="{Binding VariantSummary}" />
+                        <TextBlock Text="{Binding Explanation}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryTextBrush}"
+                                   ToolTip.Tip="{Binding Explanation}" AutomationProperties.Name="Coverage requirement explanation"
+                                   AutomationProperties.HelpText="{Binding Explanation}" />
                       </StackPanel>
                       <TextBlock Grid.Column="1" Text="{Binding Status}" VerticalAlignment="Center" />
                       <Button Grid.Column="2" Content="Add mockup image" Command="{Binding $parent[Window].DataContext.AddCoverageRequirementImageCommand}"
