@@ -1032,7 +1032,7 @@ public class DesignStageServiceTests
     }
 
     [Fact]
-    public async Task LoadDesignStageStateAsync_UsesCurrentCatalogColors()
+    public async Task LoadDesignStageStateAsync_UsesAllCurrentOfferingCatalogColors()
     {
         var itemId = Guid.NewGuid();
         var offeringId = Guid.NewGuid();
@@ -1077,7 +1077,8 @@ public class DesignStageServiceTests
         var state = await New(new InMemoryWorkspaceRepository(snapshot)).LoadDesignStageStateAsync(itemId, TestContext.Current.CancellationToken);
 
         Assert.Empty(state.AvailableColors); // Catalog Colors are surfaced in Listing.
-        Assert.Collection(state.ListingPreviewColors,
+        Assert.Collection(state.CatalogPreviewColors,
+            black => { Assert.Equal("Black", black.Name); Assert.Equal("#000000", black.ApproximateHex); },
             navy => { Assert.Equal("Navy", navy.Name); Assert.Equal("#000080", navy.ApproximateHex); },
             gray => { Assert.Equal("Heather Gray", gray.Name); Assert.Null(gray.ApproximateHex); });
     }

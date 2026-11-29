@@ -52,54 +52,60 @@
       <StackPanel Grid.Column="1" Spacing="{DynamicResource Token.Spacing.GroupGap}">
         <Expander Header="Display background" IsExpanded="False">
           <StackPanel Spacing="{DynamicResource Token.Spacing.CompactGap}">
-            <TextBlock Text="{Binding PreviewBackgroundHex}"
-                       Foreground="{DynamicResource Token.Color.TextSecondary}"
-                       AutomationProperties.Name="Preview background RGB value" />
-            <Grid ColumnDefinitions="16,*,36" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="2">
-              <TextBlock Text="R" VerticalAlignment="Center" />
-              <Slider Grid.Column="1" Minimum="0" Maximum="255" TickFrequency="1" Value="{Binding BackgroundRed, Mode=TwoWay}" AutomationProperties.Name="Preview background red" />
-              <TextBlock Grid.Column="2" Text="{Binding BackgroundRed, StringFormat='{}{0:0}'}" VerticalAlignment="Center" />
-              <TextBlock Grid.Row="1" Text="G" VerticalAlignment="Center" />
-              <Slider Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="255" TickFrequency="1" Value="{Binding BackgroundGreen, Mode=TwoWay}" AutomationProperties.Name="Preview background green" />
-              <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding BackgroundGreen, StringFormat='{}{0:0}'}" VerticalAlignment="Center" />
-              <TextBlock Grid.Row="2" Text="B" VerticalAlignment="Center" />
-              <Slider Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="255" TickFrequency="1" Value="{Binding BackgroundBlue, Mode=TwoWay}" AutomationProperties.Name="Preview background blue" />
-              <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding BackgroundBlue, StringFormat='{}{0:0}'}" VerticalAlignment="Center" />
-            </Grid>
-            <TextBlock Text="Offered colors" FontWeight="SemiBold" />
-            <TextBlock Text="Select Listing Colors to show color tiles."
-                       IsVisible="{Binding HasNoListingPreviewColors}"
-                       FontSize="{DynamicResource Token.Typography.Helper}"
-                       Foreground="{DynamicResource Token.Color.TextSecondary}" />
-            <ScrollViewer MaxHeight="112" VerticalScrollBarVisibility="Auto">
-              <ItemsControl ItemsSource="{Binding ListingPreviewColors}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="stageTools:PreviewBackgroundColorOptionViewModel">
-                    <Button Tag="{Binding Hex}"
-                            Click="OnSelectDisplayColorClick"
-                            IsEnabled="{Binding IsAvailable}"
-                            ToolTip.Tip="{Binding ToolTip}"
-                            ToolTip.ShowOnDisabled="True"
-                            AutomationProperties.Name="{Binding Name, StringFormat='Preview on {0}'}"
-                            Margin="2"
-                            Padding="2">
-                      <Grid>
-                        <Border Width="34" Height="20" Background="{Binding SwatchBrush}"
-                                BorderBrush="{DynamicResource Token.Color.Border}"
-                                BorderThickness="1" />
-                        <TextBlock Text="✓" IsVisible="{Binding IsSelected}"
-                                   HorizontalAlignment="Right" VerticalAlignment="Top"
-                                   FontSize="10" FontWeight="Bold"
-                                   Foreground="{DynamicResource Token.Color.TextStrong}" />
-                      </Grid>
-                    </Button>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </ScrollViewer>
+            <CheckBox Content="Show background"
+                      IsChecked="{Binding IsPreviewBackgroundEnabled, Mode=TwoWay}"
+                      AutomationProperties.Name="Show preview background" />
+            <StackPanel IsEnabled="{Binding IsPreviewBackgroundEnabled}"
+                        Spacing="{DynamicResource Token.Spacing.CompactGap}">
+              <TextBlock Text="{Binding PreviewBackgroundHex}"
+                         Foreground="{DynamicResource Token.Color.TextSecondary}"
+                         AutomationProperties.Name="Preview background RGB value" />
+              <Grid ColumnDefinitions="16,*,36" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="2">
+                <TextBlock Text="R" VerticalAlignment="Center" />
+                <Slider Grid.Column="1" Minimum="0" Maximum="255" TickFrequency="1" Value="{Binding BackgroundRed, Mode=TwoWay}" AutomationProperties.Name="Preview background red" />
+                <TextBlock Grid.Column="2" Text="{Binding BackgroundRed, StringFormat='{}{0:0}'}" VerticalAlignment="Center" />
+                <TextBlock Grid.Row="1" Text="G" VerticalAlignment="Center" />
+                <Slider Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="255" TickFrequency="1" Value="{Binding BackgroundGreen, Mode=TwoWay}" AutomationProperties.Name="Preview background green" />
+                <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding BackgroundGreen, StringFormat='{}{0:0}'}" VerticalAlignment="Center" />
+                <TextBlock Grid.Row="2" Text="B" VerticalAlignment="Center" />
+                <Slider Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="255" TickFrequency="1" Value="{Binding BackgroundBlue, Mode=TwoWay}" AutomationProperties.Name="Preview background blue" />
+                <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding BackgroundBlue, StringFormat='{}{0:0}'}" VerticalAlignment="Center" />
+              </Grid>
+              <TextBlock Text="Catalog colors" FontWeight="SemiBold" />
+              <TextBlock Text="No catalog colors are available for this Offering."
+                         IsVisible="{Binding HasNoCatalogPreviewColors}"
+                         FontSize="{DynamicResource Token.Typography.Helper}"
+                         Foreground="{DynamicResource Token.Color.TextSecondary}" />
+              <ScrollViewer MaxHeight="112" VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding CatalogPreviewColors}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="stageTools:PreviewBackgroundColorOptionViewModel">
+                      <Button Tag="{Binding Hex}"
+                              Click="OnSelectDisplayColorClick"
+                              IsEnabled="{Binding IsAvailable}"
+                              ToolTip.Tip="{Binding ToolTip}"
+                              ToolTip.ShowOnDisabled="True"
+                              AutomationProperties.Name="{Binding Name, StringFormat='Preview on {0}'}"
+                              Margin="2"
+                              Padding="2">
+                        <Grid>
+                          <Border Width="34" Height="20" Background="{Binding SwatchBrush}"
+                                  BorderBrush="{DynamicResource Token.Color.Border}"
+                                  BorderThickness="1" />
+                          <TextBlock Text="✓" IsVisible="{Binding IsSelected}"
+                                     HorizontalAlignment="Right" VerticalAlignment="Top"
+                                     FontSize="10" FontWeight="Bold"
+                                     Foreground="{DynamicResource Token.Color.TextStrong}" />
+                        </Grid>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </StackPanel>
           </StackPanel>
         </Expander>
         <TextBlock Text="Pick a color"

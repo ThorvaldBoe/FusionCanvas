@@ -25,15 +25,15 @@ public sealed class GlobalColorRemovalTests
             new DesignPreviewColorOption(Guid.NewGuid(), "Unmapped", null, 1)
         };
         using var viewModel = new GlobalColorRemovalViewModel(
-            new StubGlobalColorRemovalService(), Guid.NewGuid(), Guid.NewGuid(), "design.png", listingPreviewColors: options);
+            new StubGlobalColorRemovalService(), Guid.NewGuid(), Guid.NewGuid(), "design.png", catalogPreviewColors: options);
 
-        var navy = Assert.Single(viewModel.ListingPreviewColors, value => value.Name == "Navy");
-        var unmapped = Assert.Single(viewModel.ListingPreviewColors, value => value.Name == "Unmapped");
+        var navy = Assert.Single(viewModel.CatalogPreviewColors, value => value.Name == "Navy");
+        var unmapped = Assert.Single(viewModel.CatalogPreviewColors, value => value.Name == "Unmapped");
         Assert.True(navy.IsAvailable);
         Assert.False(unmapped.IsAvailable);
         Assert.Contains("RGB unavailable", unmapped.ToolTip);
 
-        viewModel.SelectListingPreviewColor(navy.Hex);
+        viewModel.SelectCatalogPreviewColor(navy.Hex);
         Assert.Equal("#123456", viewModel.PreviewBackgroundHex);
         Assert.True(navy.IsSelected);
         Assert.False(viewModel.IsDirty);
@@ -43,6 +43,32 @@ public sealed class GlobalColorRemovalTests
         viewModel.BackgroundGreen = 100;
         viewModel.BackgroundBlue = 50;
         Assert.Equal("#C86432", viewModel.PreviewBackgroundHex);
+        Assert.False(viewModel.IsDirty);
+        Assert.False(viewModel.CanApply);
+    }
+
+    [AvaloniaFact]
+    public void ViewModel_BackgroundToggleShowsTransparencyAndPreservesSelectedColor()
+    {
+        using var viewModel = new GlobalColorRemovalViewModel(
+            new StubGlobalColorRemovalService(), Guid.NewGuid(), Guid.NewGuid(), "design.png");
+
+        Assert.True(viewModel.IsPreviewBackgroundEnabled);
+        Assert.Equal("#FFFFFF", viewModel.PreviewBackgroundHex);
+        viewModel.BackgroundRed = 30;
+        viewModel.BackgroundGreen = 60;
+        viewModel.BackgroundBlue = 90;
+        Assert.Equal("#1E3C5A", viewModel.PreviewBackgroundHex);
+
+        viewModel.IsPreviewBackgroundEnabled = false;
+        Assert.Null(viewModel.PreviewBackgroundColor);
+        Assert.Equal("Transparent canvas", viewModel.PreviewBackgroundHex);
+        Assert.False(viewModel.IsDirty);
+        Assert.False(viewModel.CanApply);
+
+        viewModel.IsPreviewBackgroundEnabled = true;
+        Assert.Equal("#1E3C5A", viewModel.PreviewBackgroundHex);
+        Assert.Equal(Avalonia.Media.Color.FromRgb(30, 60, 90), viewModel.PreviewBackgroundColor);
         Assert.False(viewModel.IsDirty);
         Assert.False(viewModel.CanApply);
     }
@@ -187,7 +213,74 @@ public sealed class GlobalColorRemovalTests
     }
 
     [AvaloniaFact]
-    public async Task Window_PlainClickPicksColorAndDraggingMovesBounds()
+    public async Task Window_BackgroundToggleRevealsCheckerboardAndDisablesColorControls()
+    {
+        var options = new[] { new DesignPreviewColorOption(Guid.NewGuid(), "Navy", "#000080", 0) };
+        using var viewModel = new GlobalColorRemovalViewModel(
+            new StubGlobalColorRemovalService(), Guid.NewGuid(), Guid.NewGuid(), "design.png", catalogPreviewColors: options);
+        await viewModel.LoadAsync(TestContext.Current.CancellationToken);
+        var window = new GlobalColorRemovalWindow { DataContext = viewModel };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            var expander = Assert.Single(window.GetVisualDescendants().OfType<Expander>());
+            expander.IsExpanded = true;
+            window.UpdateLayout();
+
+            var toggle = Assert.Single(window.GetVisualDescendants().OfType<CheckBox>());
+            Assert.True(toggle.IsChecked);
+            var backgroundSlider = Assert.Single(window.GetVisualDescendants().OfType<Slider>(), slider =>
+                AutomationProperties.GetName(slider) == "Preview background red");
+            Assert.True(backgroundSlider.IsEffectivelyEnabled);
+            var surface = Assert.Single(window.GetVisualDescendants().OfType<ArtworkCheckerboardSurface>());
+            Assert.NotNull(surface.BackgroundColor);
+
+            toggle.IsChecked = false;
+            window.UpdateLayout();
+            Assert.Null(surface.BackgroundColor);
+            Assert.False(backgroundSlider.IsEffectivelyEnabled);
+            Assert.False(viewModel.IsDirty);
+            Assert.False(viewModel.CanApply);
+
+            toggle.IsChecked = true;
+            window.UpdateLayout();
+            Assert.Equal(Avalonia.Media.Color.FromRgb(255, 255, 255), surface.BackgroundColor);
+            Assert.True(backgroundSlider.IsEffectivelyEnabled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Window_ShowsHelpfulMessageWhenOfferingHasNoColorOptions()
+    {
+        using var viewModel = new GlobalColorRemovalViewModel(
+            new StubGlobalColorRemovalService(), Guid.NewGuid(), Guid.NewGuid(), "design.png");
+        await viewModel.LoadAsync(TestContext.Current.CancellationToken);
+        var window = new GlobalColorRemovalWindow { DataContext = viewModel };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            var expander = Assert.Single(window.GetVisualDescendants().OfType<Expander>());
+            expander.IsExpanded = true;
+            window.UpdateLayout();
+
+            Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), text =>
+                text.IsVisible && text.Text == "No catalog colors are available for this Offering.");
+            Assert.True(viewModel.IsPreviewBackgroundEnabled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Window_RoutedPointerMovesBoundsAndCtrlClickSelectsColor()
     {
         var service = new StubGlobalColorRemovalService();
         using var viewModel = new GlobalColorRemovalViewModel(service, Guid.NewGuid(), Guid.NewGuid(), "design.png");
