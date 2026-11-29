@@ -17,7 +17,7 @@ public sealed class DesignRowViewModel
         IsReadOnly = isReadOnly;
         foreach (var s in summary.Slots)
         {
-            Slots.Add(new DesignSlotViewModel(s, isReadOnly));
+            Slots.Add(new DesignSlotViewModel(s, isReadOnly, summary.RowId));
         }
     }
 

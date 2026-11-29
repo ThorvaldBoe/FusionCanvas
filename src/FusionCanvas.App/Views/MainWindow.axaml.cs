@@ -850,13 +850,25 @@ public partial class MainWindow : Window
         if (DataContext is not MainWindowViewModel vm)
             return;
         var slot = FindSlotViewModel(sender);
-        if (slot is null || slot.AssetId is null)
+        if (slot is null)
+        {
+            vm.DesignTool.ErrorMessage = "Could not identify the selected design artwork slot.";
             return;
-        var rowVM = vm.DesignTool.Rows.FirstOrDefault(r => r.Slots.Contains(slot));
-        if (rowVM is null)
-            return;
+        }
 
-        await vm.DesignTool.PreviewSlotImageAsync(rowVM.RowId, slot.DesignAreaId);
+        if (slot.AssetId is null)
+        {
+            vm.DesignTool.ErrorMessage = "This design artwork slot has no assigned image to preview.";
+            return;
+        }
+
+        if (slot.VariantRowId is not Guid rowId)
+        {
+            vm.DesignTool.ErrorMessage = "Could not identify the artwork variant for this slot.";
+            return;
+        }
+
+        await vm.DesignTool.PreviewSlotImageAsync(rowId, slot.DesignAreaId);
         if (vm.DesignTool.ShowPreviewDialog && sender is Control invokingControl)
             _windowCoordinator.SetDesignPreviewFocusTarget(invokingControl);
     }
