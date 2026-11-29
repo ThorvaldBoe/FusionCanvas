@@ -51,7 +51,7 @@
       </StackPanel>
     </Grid>
 
-    <Grid Grid.Row="2" RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="{DynamicResource Token.Spacing.ControlGap}">
+    <Grid Grid.Row="2" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="{DynamicResource Token.Spacing.ControlGap}">
       <StackPanel Grid.Row="0" Spacing="{DynamicResource Token.Spacing.ControlGap}">
         <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="{DynamicResource Token.Spacing.ControlGap}">
         <StackPanel Spacing="{DynamicResource Token.Spacing.Gap.Micro}">
@@ -70,7 +70,6 @@
                 AutomationProperties.Name="Set up source image metadata with AI"
                 AutomationProperties.HelpText="Use the General AI settings to suggest colors, sizes, and reusable placement for selected source images." />
         </Grid>
-      </StackPanel>
       <Border Grid.Row="1" MaxHeight="300" Padding="{DynamicResource Token.Layout.Padding.Uniform.Group}" Background="{DynamicResource SubtleSurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
               IsVisible="{Binding HasCoveragePanel}" AutomationProperties.AutomationId="Catalog.MockupCoveragePanel">
         <StackPanel Spacing="{DynamicResource Token.Spacing.InlineGap}">
@@ -128,7 +127,8 @@
           </ScrollViewer>
         </StackPanel>
       </Border>
-      <Border x:Name="MockupSourceTableBorder" Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+      </StackPanel>
+      <Border x:Name="MockupSourceTableBorder" Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
         <Grid RowDefinitions="Auto,*">
           <Border Grid.Row="0" Background="{DynamicResource TabBarBackgroundBrush}" Padding="{DynamicResource Token.Layout.PreviewPadding}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
             <Grid ColumnDefinitions="175,260,120,95">
@@ -195,8 +195,8 @@
           </virtualGrid:VirtualDataGrid>
         </Grid>
       </Border>
-      <TextBlock Grid.Row="3" IsVisible="{Binding !HasLocalSource}" Text="No source images uploaded yet. Upload an image to begin." Foreground="{DynamicResource SecondaryTextBrush}" />
-      <StackPanel Grid.Row="4" Spacing="{DynamicResource Token.Spacing.CompactGap}">
+      <TextBlock Grid.Row="2" IsVisible="{Binding !HasLocalSource}" Text="No source images uploaded yet. Upload an image to begin." Foreground="{DynamicResource SecondaryTextBrush}" />
+      <StackPanel Grid.Row="3" Spacing="{DynamicResource Token.Spacing.CompactGap}">
         <ItemsControl ItemsSource="{Binding MockupTemplateReadinessMessages}">
           <ItemsControl.ItemTemplate>
             <DataTemplate>
