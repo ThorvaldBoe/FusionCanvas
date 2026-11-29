@@ -19,9 +19,10 @@ public sealed class DesignSlotViewModel : INotifyPropertyChanged, IDisposable
     private string? _colorRemovalUnavailableReason;
     private Bitmap? _thumbnail;
 
-    public DesignSlotViewModel(DesignSlotSummary summary, bool isReadOnly)
+    public DesignSlotViewModel(DesignSlotSummary summary, bool isReadOnly, Guid? variantRowId = null)
     {
         DesignAreaId = summary.DesignAreaId;
+        VariantRowId = variantRowId;
         AreaName = summary.AreaName;
         Position = summary.Position;
         DecorationMethod = summary.DecorationMethod;
@@ -52,6 +53,7 @@ public sealed class DesignSlotViewModel : INotifyPropertyChanged, IDisposable
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public Guid DesignAreaId { get; }
+    public Guid? VariantRowId { get; }
     public string AreaName { get; }
     public string? Position { get; }
     public string? DecorationMethod { get; }
