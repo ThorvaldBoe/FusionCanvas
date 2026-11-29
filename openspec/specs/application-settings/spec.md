@@ -94,24 +94,6 @@ FusionCanvas SHALL use shared semantic Light and Dark resources so current appli
 - **WHEN** the selected appearance changes while warning, destructive, selected, disabled, or accent content is visible
 - **THEN** those states remain distinguishable and their text remains readable in the selected appearance
 
-### Requirement: Workspace settings expose current scope and management
-FusionCanvas SHALL provide a Workspace section that displays the current active workspace and delegates workspace administration to the existing workspace-management surface.
-
-#### Scenario: Workspace section has an active workspace
-- **WHEN** the user opens the Workspace settings section and an active workspace exists
-- **THEN** the pane displays the active workspace name
-- **AND** it provides a `Manage workspaces` button
-
-#### Scenario: Workspace section has no active workspace
-- **WHEN** the user opens the Workspace settings section and no active workspace exists
-- **THEN** the pane displays `No workspace`
-- **AND** `Manage workspaces` remains available so the user can create or restore a workspace
-
-#### Scenario: Active workspace changes while Settings is open
-- **WHEN** workspace management selects a different active workspace while Settings remains open
-- **THEN** the Workspace pane displays the newly active workspace
-- **AND** the main shell workspace indicator displays the same workspace
-
 ### Requirement: Settings exposes an About section with version and diagnostics
 FusionCanvas SHALL include an About section in the Settings window that displays the product version and exposes a copyable diagnostic block.
 
@@ -188,3 +170,90 @@ FusionCanvas SHALL expose app-wide terms acknowledgement status from Settings wi
 - **THEN** Settings does not independently persist a different acknowledgement record
 - **AND** the consent capability remains the single owner of acceptance validation and persistence
 
+### Requirement: AI Settings exposes focused Artwork model configuration
+FusionCanvas SHALL add an Artwork profile to the existing AI Settings pane with a searchable image-model selector and concise readiness guidance. Artwork configuration SHALL remain visible independently of Advanced text-purpose profiles, SHALL not offer Use General inheritance, and SHALL leave provider-specific quality or sampling controls at provider defaults in this module.
+
+#### Scenario: User opens AI Settings with image models available
+- **WHEN** a readable credential and image catalog are available
+- **THEN** AI Settings shows the Artwork model selector and current readiness
+- **AND** selecting a compatible image model persists the Artwork preference
+
+#### Scenario: Artwork is not configured
+- **WHEN** no Artwork model has been selected
+- **THEN** the pane reports Artwork as incomplete
+- **AND** existing General and text-purpose readiness remain independently usable
+
+#### Scenario: Privacy policy changes
+- **WHEN** the user changes the global ZDR setting
+- **THEN** the Artwork selector and readiness re-evaluate against the matching image catalog and endpoint eligibility
+- **AND** an incompatible saved selection is retained but marked unavailable
+
+#### Scenario: User operates Artwork settings by keyboard
+- **WHEN** keyboard focus reaches the Artwork configuration
+- **THEN** search, selection, refresh, status, and dismissal remain reachable in a predictable order
+
+### Requirement: AI settings make model and provider routing transparent
+The focused AI Settings section SHALL present model selection separately from routing selection and SHALL explain the consequences of Automatic, Specific provider, and Exact endpoint routing.
+
+#### Scenario: User reviews Automatic routing
+- **WHEN** a profile uses Automatic routing
+- **THEN** the surface identifies that OpenRouter may select different providers and use fallback endpoints
+- **AND** the current model remains visible
+
+#### Scenario: User reviews a specific provider route
+- **WHEN** a profile uses Specific provider routing
+- **THEN** the surface identifies the selected provider and explains whether endpoint variants remain eligible
+- **AND** it does not imply that every endpoint from that provider has identical capabilities
+
+#### Scenario: User reviews an exact endpoint route
+- **WHEN** a profile uses Exact endpoint routing
+- **THEN** the surface identifies the exact endpoint, its reported capabilities, and that a request will fail rather than silently fall back
+
+### Requirement: AI endpoint selection supports progressive disclosure and safe interaction
+The AI Settings surface SHALL keep routine model selection compact while making endpoint details, stale metadata, incompatibilities, refresh, and route changes discoverable and keyboard accessible.
+
+#### Scenario: User opens endpoint routing details
+- **WHEN** the user expands routing details for a selected profile
+- **THEN** the endpoint selector and capability summary appear in the profile editor
+- **AND** focus and tab order remain predictable
+
+#### Scenario: Endpoint data is unavailable
+- **WHEN** endpoint metadata cannot be loaded and no cached endpoint data exists
+- **THEN** the surface explains why endpoint selection is unavailable
+- **AND** keeps model selection and the refresh action available when applicable
+
+#### Scenario: Route change makes a profile unavailable
+- **WHEN** the user selects a provider or endpoint that does not satisfy the active privacy or capability constraints
+- **THEN** the profile shows the blocking reason
+- **AND** generation remains disabled until the user selects a compatible route or changes the relevant explicit setting
+
+#### Scenario: User changes a route and closes Settings
+- **WHEN** a route change has not yet been persisted and the user attempts to close Settings
+- **THEN** the existing AI-settings persistence or discard behavior applies consistently
+- **AND** declining discard keeps the selected route and focus available for review
+
+### Requirement: Workspace diagnostics identify their data scope
+FusionCanvas SHALL present workspace-specific diagnostics as a clearly labeled section of the application Settings window and SHALL identify the active workspace whose diagnostics are being viewed or changed.
+
+#### Scenario: User opens diagnostics with an active workspace
+- **WHEN** the user opens Workspace Diagnostics in Settings and an active workspace exists
+- **THEN** the section identifies the active workspace by name
+- **AND** telemetry controls and records apply only to that workspace
+
+#### Scenario: Active workspace changes while diagnostics are open
+- **WHEN** the active workspace changes while Settings remains open on Workspace Diagnostics
+- **THEN** the section updates its workspace identity and loads the newly active workspace's diagnostic settings
+- **AND** it does not display or modify telemetry from the previous workspace as if it belonged to the new one
+
+#### Scenario: No active workspace exists
+- **WHEN** the user opens Workspace Diagnostics without an active workspace
+- **THEN** the section identifies that no workspace is selected
+- **AND** workspace-specific diagnostic controls remain unavailable until a workspace is selected
+
+### Requirement: Application Settings sections distinguish global preferences from scoped diagnostics
+FusionCanvas SHALL present one application-wide Settings window with navigable sections for application preferences and information, and SHALL label Workspace Diagnostics as scoped to the active workspace.
+
+#### Scenario: User navigates application Settings sections
+- **WHEN** the user selects a Settings section
+- **THEN** the selected section replaces the previous content in the same Settings window
+- **AND** the section's title and scope make clear whether it controls app-wide preferences or active-workspace diagnostics

@@ -19,11 +19,12 @@ FusionCanvas SHALL present a Listing-stage mockup tool for an Item with an activ
 - **THEN** the tool shows existing outputs read-only and disables template selection and application
 
 ### Requirement: Applying a template composes one output per applicable design color
-When the creator applies a selected ready Mockup Template, FusionCanvas SHALL resolve the current template revision, choose the source image whose active Color applicability covers each selected Item Color, and compose the matching Design PNG into the saved image-space mapping. The design SHALL be scaled to fit within the mapping while preserving its aspect ratio and the template image dimensions SHALL be retained.
+When the creator applies a selected ready Mockup Template, FusionCanvas SHALL resolve the current template revision, choose the source image whose active Color applicability covers each selected Item Color, and compose the matching Design PNG into the saved image-space mapping. The design SHALL be scaled to fit within the mapping while preserving its aspect ratio. The resulting mockup SHALL obey the Store's configured maximum long-edge resolution without enlarging a source template that is already smaller than that maximum, while retaining the source template aspect ratio.
 
 #### Scenario: Creator applies a complete template
 - **WHEN** every selected Color has a readable Design PNG and an applicable template source image with a valid mapping
 - **THEN** FusionCanvas composes and stores one mockup output for each design/color combination using the selected template revision
+- **AND** each output obeys the Store's maximum long-edge resolution policy without being upscaled
 - **AND** the Listing stage refreshes to show the new outputs
 
 #### Scenario: A color template is missing
@@ -67,14 +68,6 @@ Each successful mockup SHALL be persisted as an Item-linked `MockupImage` Asset 
 - **THEN** existing generated mockups remain viewable when their files are available
 - **AND** save-copy remains available when it is safe and supported
 - **AND** generation and destructive removal controls are disabled with an explanation of the protection state
-
-#### Scenario: Creator changes the selected template later
-- **WHEN** the creator selects another ready template and applies it after outputs already exist
-- **THEN** FusionCanvas creates new attributable mockup assets without rewriting or deleting previous outputs
-
-#### Scenario: Output persistence fails
-- **WHEN** a composite file is created but the Asset/link snapshot cannot be saved
-- **THEN** FusionCanvas removes the newly created managed file on a best-effort basis, preserves prior outputs, and reports a retryable error
 
 ### Requirement: Generated mockups become invalid when their Design source changes
 FusionCanvas SHALL treat a generated mockup as a derived result of the source Design Asset and relevant Design assignment used during generation. When a Design mutation changes, replaces, removes, or invalidates that source or assignment, FusionCanvas SHALL remove the affected generated mockup outputs before presenting them as current. If the affected outputs cannot be mapped precisely, FusionCanvas SHALL invalidate all generated mockups for the Item rather than retain potentially misleading results. Invalidation SHALL not delete source Design or template assets.
@@ -122,4 +115,3 @@ The Listing mockup tool SHALL expose keyboard-reachable selection and applicatio
 #### Scenario: Creator replaces a template selection before applying
 - **WHEN** the creator selects a different ready template but does not apply it
 - **THEN** existing generated outputs remain unchanged until the creator explicitly activates **Apply mockup template**
-
