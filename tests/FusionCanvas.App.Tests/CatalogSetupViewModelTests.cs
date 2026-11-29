@@ -86,7 +86,7 @@ public sealed class CatalogSetupViewModelTests
     }
 
     [Fact]
-    public async Task TemplateColorSearchFiltersCaseInsensitivelyAndRestoresOriginalOrder()
+    public async Task TemplateColorSearchFiltersCaseInsensitivelyAndOrdersSelectedColorsFirst()
     {
         var (viewModel, _, _) = await CreateCatalogWithDesignAreaAsync(referencedByTemplate: false);
         viewModel.StartAddTemplateCommand.Execute(null);
@@ -95,7 +95,8 @@ public sealed class CatalogSetupViewModelTests
         var forestGreen = new OfferingOptionValue(Guid.NewGuid(), black.Value.OptionId, black.Value.OfferingId, "Forest Green", 1);
         var lime = new OfferingOptionValue(Guid.NewGuid(), black.Value.OptionId, black.Value.OfferingId, "Lime", 2);
         viewModel.TemplateColorChoices.Add(new OptionValueChoiceViewModel(forestGreen, "Colors: Forest Green"));
-        viewModel.TemplateColorChoices.Add(new OptionValueChoiceViewModel(lime, "Colors: Lime"));
+        var limeChoice = new OptionValueChoiceViewModel(lime, "Colors: Lime");
+        viewModel.TemplateColorChoices.Add(limeChoice);
 
         viewModel.TemplateColorSearchText = "  GREEN ";
 
@@ -104,7 +105,16 @@ public sealed class CatalogSetupViewModelTests
 
         viewModel.TemplateColorSearchText = "   ";
 
-        Assert.Equal(viewModel.TemplateColorChoices, viewModel.FilteredTemplateColorChoices);
+        Assert.Equal(
+            ["Color: Black", "Colors: Forest Green", "Colors: Lime"],
+            viewModel.FilteredTemplateColorChoices.Select(value => value.Label));
+
+        limeChoice.IsSelected = true;
+        viewModel.TemplateColorSearchText = " ";
+
+        Assert.Equal(
+            ["Colors: Lime", "Color: Black", "Colors: Forest Green"],
+            viewModel.FilteredTemplateColorChoices.Select(value => value.Label));
         Assert.False(viewModel.HasNoMatchingTemplateColors);
     }
 
