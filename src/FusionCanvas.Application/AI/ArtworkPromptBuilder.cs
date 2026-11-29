@@ -21,8 +21,8 @@ public static class ArtworkPromptBuilder
             $"Decoration method: {Value(context.DecorationMethod)}",
             context.Contrast switch
             {
-                ArtworkContrast.LightOnDark => "ARTWORK CONTRAST: Use light foreground artwork intended to contrast against a dark product. Keep the background transparent or empty; do not add a dark background fill.",
-                _ => "ARTWORK CONTRAST: Use dark foreground artwork intended to contrast against a light product. Keep the background transparent or empty; do not add a light background fill."
+                ArtworkContrast.LightOnDark => "ARTWORK CONTRAST — DARK PRODUCT: Set all text in light colors with no outline. The illustration may retain dark colors needed for natural, recognizable coloring; give any dark illustration detail that would blend into the product a clear, thick light outline. Keep the background transparent or empty; do not add a dark background fill.",
+                _ => "ARTWORK CONTRAST — LIGHT PRODUCT: Set all text in dark colors with no outline. The illustration may retain light colors needed for natural, recognizable coloring; give any light illustration detail that would blend into the product a clear, thick dark outline. Keep the background transparent or empty; do not add a light background fill."
             }
         };
         if (!context.SllIsStale && !string.IsNullOrWhiteSpace(context.CompositionGuidance))

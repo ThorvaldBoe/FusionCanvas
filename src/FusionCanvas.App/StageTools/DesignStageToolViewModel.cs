@@ -63,6 +63,7 @@ public sealed class DesignStageToolViewModel : INotifyPropertyChanged, IDisposab
     private ArtworkStyleOption? _selectedArtworkStyle;
     private bool _transparentBackground;
     private ArtworkContrast _artworkContrast = ArtworkContrast.DarkOnLight;
+    private bool _includeSllCompositionGuidance;
     private string? _defaultArtworkPrompt;
     private string? _artworkPromptOverride;
     private string _artworkPrompt = string.Empty;
@@ -783,6 +784,18 @@ public sealed class DesignStageToolViewModel : INotifyPropertyChanged, IDisposab
                 _ = PersistArtworkPromptPreferencesAsync(preserveCustomPrompt: true);
         }
     }
+    public bool IncludeSllCompositionGuidance
+    {
+        get => _includeSllCompositionGuidance;
+        set
+        {
+            if (_includeSllCompositionGuidance == value) return;
+            _includeSllCompositionGuidance = value;
+            OnPropertyChanged();
+            if (!_isApplyingState)
+                _ = PersistArtworkPromptPreferencesAsync(preserveCustomPrompt: true);
+        }
+    }
     public static IReadOnlyList<ArtworkContrastChoice> ArtworkContrastOptions { get; } =
     [
         new(ArtworkContrast.LightOnDark, "Light on dark"),
@@ -970,7 +983,7 @@ public sealed class DesignStageToolViewModel : INotifyPropertyChanged, IDisposab
             return;
         }
 
-        await SavePromptPreferencesCoreAsync(null, ArtworkContrast, cancellationToken).ConfigureAwait(true);
+        await SavePromptPreferencesCoreAsync(null, ArtworkContrast, IncludeSllCompositionGuidance, cancellationToken).ConfigureAwait(true);
     }
 
     private async Task<bool> PersistArtworkPromptPreferencesAsync(
@@ -987,12 +1000,13 @@ public sealed class DesignStageToolViewModel : INotifyPropertyChanged, IDisposab
             && !string.Equals(_artworkPrompt, _defaultArtworkPrompt, StringComparison.Ordinal)
                 ? _artworkPrompt
                 : null;
-        return await SavePromptPreferencesCoreAsync(promptOverride, ArtworkContrast, cancellationToken).ConfigureAwait(true);
+        return await SavePromptPreferencesCoreAsync(promptOverride, ArtworkContrast, IncludeSllCompositionGuidance, cancellationToken).ConfigureAwait(true);
     }
 
     private async Task<bool> SavePromptPreferencesCoreAsync(
         string? promptOverride,
         ArtworkContrast contrast,
+        bool includeSllCompositionGuidance,
         CancellationToken cancellationToken)
     {
         try
@@ -1001,7 +1015,7 @@ public sealed class DesignStageToolViewModel : INotifyPropertyChanged, IDisposab
             try
             {
                 var result = await _designStageService.SaveArtworkPromptPreferencesAsync(
-                    _itemId, promptOverride, ArtworkAdjustmentPrompt, contrast, cancellationToken).ConfigureAwait(true);
+                    _itemId, promptOverride, ArtworkAdjustmentPrompt, contrast, includeSllCompositionGuidance, cancellationToken).ConfigureAwait(true);
                 if (!result.Succeeded)
                 {
                     ErrorMessage = result.Error;
@@ -1018,9 +1032,11 @@ public sealed class DesignStageToolViewModel : INotifyPropertyChanged, IDisposab
                         _artworkPrompt = state.ArtworkPromptOverride ?? state.DefaultArtworkPrompt ?? string.Empty;
                         _artworkAdjustmentPrompt = state.ArtworkAdjustmentPrompt ?? string.Empty;
                         _artworkContrast = state.ArtworkContrast;
+                        _includeSllCompositionGuidance = state.IncludeSllCompositionGuidance;
                         OnPropertyChanged(nameof(ArtworkPrompt));
                         OnPropertyChanged(nameof(ArtworkAdjustmentPrompt));
                         OnPropertyChanged(nameof(ArtworkContrast));
+                        OnPropertyChanged(nameof(IncludeSllCompositionGuidance));
                         OnPropertyChanged(nameof(CanResetArtworkPrompt));
                     }
                     finally
@@ -1652,10 +1668,12 @@ public sealed class DesignStageToolViewModel : INotifyPropertyChanged, IDisposab
             _artworkPrompt = state.ArtworkPromptOverride ?? state.DefaultArtworkPrompt ?? string.Empty;
             _artworkAdjustmentPrompt = state.ArtworkAdjustmentPrompt ?? string.Empty;
             _artworkContrast = state.ArtworkContrast;
+            _includeSllCompositionGuidance = state.IncludeSllCompositionGuidance;
             _listingPreviewColors = state.ListingPreviewColors;
             OnPropertyChanged(nameof(ArtworkPrompt));
             OnPropertyChanged(nameof(ArtworkAdjustmentPrompt));
             OnPropertyChanged(nameof(ArtworkContrast));
+            OnPropertyChanged(nameof(IncludeSllCompositionGuidance));
             OnPropertyChanged(nameof(CanResetArtworkPrompt));
             OnPropertyChanged(nameof(CanAdjustExistingArtwork));
             OnPropertyChanged(nameof(HasCurrentArtwork));

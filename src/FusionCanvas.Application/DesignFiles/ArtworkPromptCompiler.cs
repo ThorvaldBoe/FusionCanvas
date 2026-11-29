@@ -14,7 +14,8 @@ public static class ArtworkPromptCompiler
         WorkspaceSnapshot snapshot,
         Item item,
         Guid? designAreaId,
-        ArtworkContrast contrast)
+        ArtworkContrast contrast,
+        bool includeSllCompositionGuidance = false)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(item);
@@ -42,7 +43,7 @@ public static class ArtworkPromptCompiler
             metadata.GetValueOrDefault(ItemMetadataCodec.GraphicDirectionKey));
         var isSllStale = !string.IsNullOrWhiteSpace(sll)
             && !string.Equals(fingerprint, currentFingerprint, StringComparison.Ordinal);
-        var composition = isSllStale ? null : ReadCompositionGuidance(sll, phrase);
+        var composition = !includeSllCompositionGuidance || isSllStale ? null : ReadCompositionGuidance(sll, phrase);
 
         var artworkGuidance = area.Guidance is null
             ? null
@@ -84,8 +85,7 @@ public static class ArtworkPromptCompiler
             var parts = new[]
             {
                 document.Notes.Composition,
-                document.Triangle.Relationship,
-                document.AsciiSketch
+                document.Triangle.Relationship
             }.Where(value => !string.IsNullOrWhiteSpace(value));
             var guidance = string.Join(Environment.NewLine, parts);
             return string.IsNullOrWhiteSpace(guidance) ? null : guidance;

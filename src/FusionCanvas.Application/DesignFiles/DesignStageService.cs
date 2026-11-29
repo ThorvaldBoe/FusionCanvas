@@ -264,6 +264,7 @@ public sealed class DesignStageService : IDesignStageService
         string? promptOverride,
         string? adjustmentPrompt,
         ArtworkContrast contrast,
+        bool includeSllCompositionGuidance,
         CancellationToken cancellationToken = default)
     {
         var snapshot = await _repository.LoadAsync(cancellationToken).ConfigureAwait(false);
@@ -281,6 +282,7 @@ public sealed class DesignStageService : IDesignStageService
 
         var metadata = ItemMetadataCodec.ParseMetadata(item.MetadataJson);
         metadata[ItemMetadataCodec.ArtworkContrastKey] = contrast.ToString();
+        metadata[ItemMetadataCodec.ArtworkIncludeSllCompositionGuidanceKey] = includeSllCompositionGuidance.ToString();
         if (string.IsNullOrWhiteSpace(promptOverride))
         {
             metadata.Remove(ItemMetadataCodec.ArtworkPromptOverrideKey);
@@ -1493,11 +1495,13 @@ public sealed class DesignStageService : IDesignStageService
         var artworkContrast = Enum.TryParse<ArtworkContrast>(itemMetadata.GetValueOrDefault(ItemMetadataCodec.ArtworkContrastKey), out var savedArtworkContrast)
             ? savedArtworkContrast
             : ArtworkContrast.DarkOnLight;
+        var includeSllCompositionGuidance = bool.TryParse(itemMetadata.GetValueOrDefault(ItemMetadataCodec.ArtworkIncludeSllCompositionGuidanceKey), out var savedIncludeSllCompositionGuidance)
+            && savedIncludeSllCompositionGuidance;
         var defaultArtworkAreaId = persistedArtworkTargetId
             ?? (normalizedConfiguredOffering?.PrimaryArtworkDesignAreaId is Guid primaryAreaId && activeArtworkAreaIds.Contains(primaryAreaId)
                 ? primaryAreaId
                 : (Guid?)null);
-        var defaultArtworkPrompt = ArtworkPromptCompiler.BuildDefault(snapshot, item, defaultArtworkAreaId, artworkContrast);
+        var defaultArtworkPrompt = ArtworkPromptCompiler.BuildDefault(snapshot, item, defaultArtworkAreaId, artworkContrast, includeSllCompositionGuidance);
         var selectedNetworkCode = configOfferingId is Guid selectedId
             ? normalizedOfferings.SingleOrDefault(offering => offering.Id == selectedId)?.ProviderNetworkCode
             : null;
@@ -1529,6 +1533,7 @@ public sealed class DesignStageService : IDesignStageService
             ArtworkPromptOverride = itemMetadata.GetValueOrDefault(ItemMetadataCodec.ArtworkPromptOverrideKey),
             ArtworkAdjustmentPrompt = itemMetadata.GetValueOrDefault(ItemMetadataCodec.ArtworkAdjustmentPromptKey),
             ArtworkContrast = artworkContrast,
+            IncludeSllCompositionGuidance = includeSllCompositionGuidance,
             AvailableArtworkStyles = snapshot.ArtworkStyles.Where(value => value.WorkspaceId == store?.WorkspaceId).OrderBy(value => value.Title, StringComparer.OrdinalIgnoreCase).ToArray(),
             SelectedArtworkStyleId = selectedArtworkStyle?.Id,
             SelectedArtworkStyleReferenceCount = selectedArtworkStyleReferences.Length,

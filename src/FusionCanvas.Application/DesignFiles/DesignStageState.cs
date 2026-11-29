@@ -42,6 +42,7 @@ public sealed record DesignStageState(
     public string? ArtworkPromptOverride { get; init; }
     public string? ArtworkAdjustmentPrompt { get; init; }
     public ArtworkContrast ArtworkContrast { get; init; } = ArtworkContrast.DarkOnLight;
+    public bool IncludeSllCompositionGuidance { get; init; }
     public IReadOnlyList<ArtworkStyle> AvailableArtworkStyles { get; init; } = [];
     public Guid? SelectedArtworkStyleId { get; init; }
     public int SelectedArtworkStyleReferenceCount { get; init; }
