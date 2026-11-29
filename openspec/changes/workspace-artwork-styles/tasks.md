@@ -25,6 +25,8 @@
 - [x] 4.2 Add Manage artwork styles in Workspace settings and ensure management is scoped to the active workspace.
 - [x] 4.3 Add the Design style selector and Add new shortcut; preserve the originating Item, select a newly created style on return, and expose reference-capacity or missing-image guidance.
 - [ ] 4.4 Add view-model and Avalonia headless tests for settings access, selection persistence/re-entry, Add new round trip, focus and Item preservation, draft discard, delete confirmation/cancel, blocked generation states, and pasting a clipboard screenshot into the reference-image draft. (Settings entry is covered; style manager and selector journeys need dedicated headless coverage.)
+- [ ] 4.5 Show reference thumbnails and open them in a resizable, aspect-preserving preview window; report missing or undecodable image previews.
+- [ ] 4.6 Add Avalonia headless coverage for thumbnail binding, preview opening, fit behavior after window resizing, and unavailable references.
 
 ## 5. Acceptance verification and completion gates
 

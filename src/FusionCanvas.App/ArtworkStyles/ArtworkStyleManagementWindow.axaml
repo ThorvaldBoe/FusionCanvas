@@ -22,7 +22,18 @@
         <TextBlock Text="Description" /><TextBox Text="{Binding Description, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="100" AutomationProperties.Name="Style description" />
         <TextBlock Text="Reference images" FontSize="16" FontWeight="SemiBold" />
         <TextBlock Text="One or more images guide the image model toward this visual style. Their order is preserved." TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
-        <ListBox x:Name="ReferencesList" ItemsSource="{Binding ReferenceLabels}" SelectedItem="{Binding SelectedReference, Mode=TwoWay}" MinHeight="100" AutomationProperties.Name="Style reference images" KeyDown="OnReferencesKeyDown" />
+        <ListBox x:Name="ReferencesList" ItemsSource="{Binding References}" SelectedItem="{Binding SelectedReference, Mode=TwoWay}" MinHeight="100" AutomationProperties.Name="Style reference images" KeyDown="OnReferencesKeyDown">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="styles:ArtworkStyleReferenceViewModel">
+              <Grid ColumnDefinitions="72,*" ColumnSpacing="8" VerticalAlignment="Center">
+                <Button Grid.Column="0" IsEnabled="{Binding CanPreview}" Click="OnPreviewReference" Tag="{Binding .}" Padding="0" Background="Transparent" BorderThickness="0" ToolTip.Tip="Open a larger preview" AutomationProperties.Name="{Binding PreviewAutomationName}">
+                  <Image Source="{Binding Thumbnail}" Width="64" Height="64" Stretch="UniformToFill" />
+                </Button>
+                <TextBlock Grid.Column="1" Text="{Binding AvailabilityLabel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding AvailabilityLabel}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
         <StackPanel Orientation="Horizontal" Spacing="8">
           <Button Content="Add images…" Click="OnAddImages" />
           <Button Content="Paste image" Click="OnPasteImage" AutomationProperties.Name="Paste style reference image" />

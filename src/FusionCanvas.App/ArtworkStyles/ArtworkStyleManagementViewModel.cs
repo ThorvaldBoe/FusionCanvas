@@ -17,7 +17,7 @@ public sealed class ArtworkStyleManagementViewModel : INotifyPropertyChanged
     private string _title = string.Empty;
     private string _description = string.Empty;
     private string? _error;
-    private string? _selectedReference;
+    private ArtworkStyleReferenceViewModel? _selectedReference;
     private bool _isBusy;
     private bool _applySelectionWithoutPrompt;
     private string _draftBaseline = string.Empty;
@@ -36,8 +36,8 @@ public sealed class ArtworkStyleManagementViewModel : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
     public event EventHandler? Saved;
     public ObservableCollection<ArtworkStyle> Styles { get; } = [];
-    public ObservableCollection<string> ReferenceLabels { get; } = [];
-    public string? SelectedReference { get => _selectedReference; set { _selectedReference = value; OnPropertyChanged(); } }
+    public ObservableCollection<ArtworkStyleReferenceViewModel> References { get; } = [];
+    public ArtworkStyleReferenceViewModel? SelectedReference { get => _selectedReference; set { _selectedReference = value; OnPropertyChanged(); } }
     public Guid? SavedStyleId { get; private set; }
     public RelayCommand CreateCommand { get; }
     public RelayCommand SaveCommand { get; }
@@ -81,7 +81,7 @@ public sealed class ArtworkStyleManagementViewModel : INotifyPropertyChanged
         var paths = await PickImagesAsync();
         foreach (var path in paths) _images.Add(new ArtworkStyleImageSelection(SourcePath: path));
         Error = null;
-        SetReferenceLabels();
+        SetReferenceItems(_images.Count - 1);
     }
 
     public async Task<bool> PasteImageAsync()
@@ -98,7 +98,7 @@ public sealed class ArtworkStyleManagementViewModel : INotifyPropertyChanged
 
             _images.Add(new ArtworkStyleImageSelection(SourcePath: path));
             Error = null;
-            SetReferenceLabels();
+            SetReferenceItems(_images.Count - 1);
             return true;
         }
         catch (Exception exception)
@@ -108,23 +108,24 @@ public sealed class ArtworkStyleManagementViewModel : INotifyPropertyChanged
         }
     }
 
-    public void RemoveImage(string? selectedLabel)
+    public void ReportPreviewError(string message) => Error = message;
+
+    public void RemoveImage(ArtworkStyleReferenceViewModel? selectedReference)
     {
-        if (selectedLabel is null) return;
-        var index = ReferenceLabels.IndexOf(selectedLabel);
+        if (selectedReference is null) return;
+        var index = References.IndexOf(selectedReference);
         if (index < 0 || index >= _images.Count) return;
         _images.RemoveAt(index);
-        SetReferenceLabels();
+        SetReferenceItems(_images.Count == 0 ? null : Math.Min(index, _images.Count - 1));
     }
 
-    public void MoveImage(string? selectedLabel, int direction)
+    public void MoveImage(ArtworkStyleReferenceViewModel? selectedReference, int direction)
     {
-        var index = selectedLabel is null ? -1 : ReferenceLabels.IndexOf(selectedLabel);
+        var index = selectedReference is null ? -1 : References.IndexOf(selectedReference);
         var destination = index + direction;
         if (index < 0 || destination < 0 || destination >= _images.Count) return;
         (_images[index], _images[destination]) = (_images[destination], _images[index]);
-        SetReferenceLabels();
-        SelectedReference = ReferenceLabels[destination];
+        SetReferenceItems(destination);
     }
 
     public async Task SaveAsync()
@@ -175,7 +176,7 @@ public sealed class ArtworkStyleManagementViewModel : INotifyPropertyChanged
         _applySelectionWithoutPrompt = true;
         try { SelectedStyle = null; }
         finally { _applySelectionWithoutPrompt = false; }
-        Title = string.Empty; Description = string.Empty; _images.Clear(); ReferenceLabels.Clear(); Error = null; SetDraftBaseline();
+        Title = string.Empty; Description = string.Empty; _images.Clear(); ClearReferenceItems(); Error = null; SetDraftBaseline();
     }
     private async Task ConfirmAndSelectAsync(ArtworkStyle? style)
     {
@@ -193,9 +194,8 @@ public sealed class ArtworkStyleManagementViewModel : INotifyPropertyChanged
         if (style is not null && _state?.References.TryGetValue(style.Id, out var refs) == true)
         {
             _images.AddRange(refs.Select(x => new ArtworkStyleImageSelection(ExistingWorkspaceRelativePath: x.Reference.WorkspaceRelativePath)));
-            SetReferenceLabels();
         }
-        else ReferenceLabels.Clear();
+        SetReferenceItems();
         SetDraftBaseline();
         OnPropertyChanged(nameof(SelectedStyle));
         OnPropertyChanged(nameof(Title));
@@ -204,7 +204,38 @@ public sealed class ArtworkStyleManagementViewModel : INotifyPropertyChanged
         DeleteCommand.NotifyCanExecuteChanged();
     }
     private void RefreshStyles() { Styles.Clear(); if (_state is not null) foreach (var style in _state.Styles.OrderBy(value => value.Title, StringComparer.OrdinalIgnoreCase)) Styles.Add(style); }
-    private void SetReferenceLabels() { ReferenceLabels.Clear(); foreach (var image in _images) ReferenceLabels.Add(image.SourcePath is { } path ? Path.GetFileName(path) ?? path : Path.GetFileName(image.ExistingWorkspaceRelativePath) ?? image.ExistingWorkspaceRelativePath ?? "Reference image"); OnPropertyChanged(nameof(HasUnsavedDraft)); }
+    private void SetReferenceItems(int? selectIndex = null)
+    {
+        ClearReferenceItems();
+        var managedPaths = SelectedStyle is { } style && _state?.References.TryGetValue(style.Id, out var references) == true
+            ? references.Where(reference => reference.ManagedFilePath is not null)
+                .ToDictionary(reference => reference.Reference.WorkspaceRelativePath, reference => reference.ManagedFilePath!, StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var image in _images)
+        {
+            var managedPath = image.ExistingWorkspaceRelativePath is { } relativePath
+                ? managedPaths.GetValueOrDefault(relativePath)
+                : null;
+            var imagePath = image.SourcePath ?? managedPath;
+            var name = image.SourcePath is { } sourcePath
+                ? Path.GetFileName(sourcePath) ?? sourcePath
+                : Path.GetFileName(image.ExistingWorkspaceRelativePath) ?? image.ExistingWorkspaceRelativePath ?? "Reference image";
+            References.Add(new ArtworkStyleReferenceViewModel(name, imagePath));
+        }
+
+        SelectedReference = selectIndex is int index && index >= 0 && index < References.Count ? References[index] : null;
+        OnPropertyChanged(nameof(HasUnsavedDraft));
+    }
+
+    private void ClearReferenceItems()
+    {
+        foreach (var reference in References) reference.Dispose();
+        References.Clear();
+        SelectedReference = null;
+    }
+
+    public void Dispose() => ClearReferenceItems();
     private string GetDraftSignature() => $"{SelectedStyle?.Id}|{Title.Trim()}|{Description.Trim()}|{string.Join('|', _images.Select(image => image.SourcePath ?? image.ExistingWorkspaceRelativePath))}";
     private void SetDraftBaseline() { _draftBaseline = GetDraftSignature(); OnPropertyChanged(nameof(HasUnsavedDraft)); }
     private void OnPropertyChanged([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));

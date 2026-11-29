@@ -1,0 +1,17 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:styles="using:FusionCanvas.App.ArtworkStyles"
+        x:Class="FusionCanvas.App.ArtworkStyles.ArtworkStyleImagePreviewWindow"
+        x:DataType="styles:ArtworkStyleImagePreviewViewModel"
+        Title="Style reference preview"
+        Width="800" Height="600" MinWidth="360" MinHeight="260"
+        CanResize="True"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource ApplicationBackgroundBrush}">
+  <DockPanel LastChildFill="True" Margin="16">
+    <Button DockPanel.Dock="Bottom" Content="Close" Click="OnClose" HorizontalAlignment="Center" MinWidth="90" Margin="0,12,0,0" />
+    <Border Background="{DynamicResource ElevatedSurfaceBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="8">
+      <Image Source="{Binding Image}" Stretch="Uniform" AutomationProperties.Name="Style reference image preview" />
+    </Border>
+  </DockPanel>
+</Window>
