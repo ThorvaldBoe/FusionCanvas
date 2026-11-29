@@ -3,9 +3,7 @@
 ## Purpose
 
 Defines accepted behavior for AI-powered Sketch Layout Language (SLL) generation in the Concept stage surface, including availability gating, generate/regenerate semantics with replacement, persistence with the item, single-operation concurrency with cancellation, request assembly without operational or secret data, the untrusted-content boundary for workspace and user content, theme-coherent accessible presentation, and codec-owned SLL document serialization outside the Domain layer.
-
 ## Requirements
-
 ### Requirement: SLL generation section is gated on triangle completeness and SLL AI availability
 FusionCanvas SHALL present an SLL generation section inside the Concept stage surface, below the refinement section, and SHALL make its Generate action available only when the design triangle is complete (deterministic completeness score of 100), the SLL-purpose AI is available, and the Concept fields are editable. The section SHALL remain visible but explicitly disabled with actionable guidance whenever any of these preconditions is unmet, and SHALL re-evaluate both AI availability and completeness live as values change while the document is open.
 
@@ -147,3 +145,34 @@ FusionCanvas SHALL serialize and deserialize SLL documents through an Applicatio
 - **WHEN** the SLL session stores or re-displays a generated SLL
 - **THEN** it serializes and deserializes through the Application codec contract
 - **AND** the App layer does not construct an Integration serialization type directly
+
+### Requirement: Committed upstream creative changes mark the current SLL stale and offer explicit handling
+FusionCanvas SHALL mark an existing SLL stale whenever a committed change alters the Item's original Idea, Concept idea, Phrase, or Graphic direction after that SLL was generated. The Concept surface SHALL show a non-modal warning with `Reset SLL` and `Keep for reference` actions. Keeping SHALL retain the stale SLL and warning; resetting SHALL require confirmation and remove the persisted SLL. Regenerating SLL SHALL replace it and clear stale state.
+
+#### Scenario: Concept content changes after SLL generation
+- **WHEN** a committed Concept idea, Phrase, or Graphic direction change differs from the values used by the current SLL
+- **THEN** the SLL is marked stale
+- **AND** an inline warning explains that the Concept changed after generation
+
+#### Scenario: Original Idea changes after SLL generation
+- **WHEN** a committed original Idea change differs from the value used by the current SLL
+- **THEN** the SLL is marked stale under the same warning and handling rules
+
+#### Scenario: User keeps stale SLL for reference
+- **WHEN** the user activates Keep for reference
+- **THEN** the SLL remains persisted and visible with its stale warning
+- **AND** artwork generation does not include it
+
+#### Scenario: User requests SLL reset
+- **WHEN** the user activates Reset SLL
+- **THEN** FusionCanvas asks for confirmation before deleting the persisted SLL
+- **AND** cancellation preserves the SLL and warning
+
+#### Scenario: User confirms SLL reset
+- **WHEN** the user confirms Reset SLL and persistence succeeds
+- **THEN** the persisted SLL and stale warning are removed
+
+#### Scenario: User regenerates SLL
+- **WHEN** SLL regeneration succeeds using the current complete Design Triangle
+- **THEN** the new SLL replaces the stale SLL
+- **AND** stale state and warning are cleared

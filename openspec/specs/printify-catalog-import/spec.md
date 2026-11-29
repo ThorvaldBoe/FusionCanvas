@@ -1,89 +1,158 @@
 ## Purpose
 
 Defines the read-only Printify catalog retrieval, explicit Blueprint selection, safe Store-scoped import, and recoverable failure behavior for Shopify + Printify Stores.
+
 ## Requirements
+
 ### Requirement: Printify catalog retrieval is Store-scoped and read-only
-The application SHALL retrieve Printify shop-product data only for a saved Store using either the Store's standalone `Printify` or `Shopify + Printify` strategy, configured credential, and selected Printify shop context, and SHALL not mutate local catalog data during retrieval or preview. Each selectable shop product SHALL expose the name of the Blueprint it is built on as its primary display label when Printify provides that name, while retaining the shop product title as secondary context.
+The application SHALL retrieve products created in the selected Printify shop only for a saved Store using either the Store's standalone `Printify` or `Shopify + Printify` strategy, configured credential, and selected Printify shop context. Before confirmation, retrieval SHALL NOT mutate local catalog data. The application SHALL group shop products by stable Printify Blueprint identity and present each distinct Blueprint once. For each Blueprint, it SHALL identify the distinct Print Providers used by products in that shop and present a summary of those Providers and the shop products represented by the Blueprint. The global Printify catalog SHALL NOT be presented as the selectable Blueprint list.
+
+#### Scenario: Shop products share one Blueprint
+- **WHEN** two or more products in the selected Printify shop use the same Blueprint
+- **THEN** the selection surface presents that Blueprint exactly once
+- **AND** its summary identifies each distinct Provider used by those products
+- **AND** the product count or equivalent supporting context indicates that multiple shop products use it
 
 #### Scenario: Saved Printify Store opens catalog import
 - **WHEN** the user opens Catalog & mockups for a saved Store with either Printify strategy, an available credential, and a selected shop
-- **THEN** the application retrieves products created in the selected Printify shop and presents each product primarily by its Blueprint name, such as “Gildan 64000”
-- **AND** the shop product title remains available as supporting context
-- **AND** the global Printify catalog is not presented as the selectable list
+- **THEN** the application retrieves products created in the selected Printify shop
+- **AND** presents each Blueprint represented in those products as one selectable Blueprint
 - **AND** no local Blueprint, offering, option, variant, placeholder, or mockup-template record is changed before confirmation
 
 #### Scenario: Blueprint name is unavailable
 - **WHEN** a retrieved shop product has no usable Blueprint brand/model name
 - **THEN** the application presents a deterministic Blueprint identifier fallback as the primary label
-- **AND** it still presents the shop product title as supporting context
+- **AND** it retains the available shop-product title or product count as supporting context
 
 #### Scenario: Unsupported Store cannot retrieve catalog
 - **WHEN** the active Store is unsaved, archived, uses another strategy, lacks a selected shop, or has no usable credential
-- **THEN** the application does not issue a catalog request
+- **THEN** the application does not issue a shop-product request
 - **AND** it explains the specific setup required before import
 
+
 ### Requirement: User confirms selected Blueprints before import
-The application SHALL let the user select one or more retrieved shop products, SHALL use their stable opaque Printify product IDs for selection, and SHALL require explicit confirmation before importing them into Store settings.
+The application SHALL let the user select one or more distinct Blueprints represented in the selected shop, SHALL use stable Printify Blueprint IDs for selection, and SHALL require explicit confirmation before importing them into Store settings. Confirming a Blueprint SHALL import all distinct Providers used by shop products with that Blueprint.
 
 #### Scenario: User previews and confirms a subset
-- **WHEN** the user selects two available shop products and confirms the import
-- **THEN** only those two products are submitted to the local import operation
-- **AND** the import reports the created and updated record counts
+- **WHEN** the user selects two available Blueprints and confirms the import
+- **THEN** only those two Blueprint identities are submitted to the local import operation
+- **AND** all Providers used by shop products for each selected Blueprint are included
+- **AND** the import reports created and updated record counts
 
 #### Scenario: User cancels selection
-- **WHEN** the user closes or cancels the shop-product selection surface before confirmation
+- **WHEN** the user closes or cancels the Blueprint selection surface before confirmation
 - **THEN** no local catalog mutation occurs
 - **AND** the existing Store catalog selection and draft state remain unchanged
 
-#### Scenario: Selected shop has no created products
+#### Scenario: Selected shop has no products
 - **WHEN** the selected Printify shop returns an empty product list
-- **THEN** the selection surface explains that the shop has no created products to import
+- **THEN** the selection surface explains that the shop has no products from which to discover Blueprints
 - **AND** no global catalog Blueprints are substituted
 - **AND** no local catalog mutation occurs
 
+
 ### Requirement: Catalog import is idempotent and preserves local-only data
-The application SHALL match imported records by stable Store-scoped Printify shop-product and provider identities, update matching records in place, create missing records, preserve stable local relationships where valid, and SHALL NOT delete records merely because they are absent from a later shop-product response.
+The application SHALL match newly imported records by stable Store-scoped Printify Blueprint, Provider, Option, Option Value, and Variant identities. Each Printify Blueprint SHALL map to one Store-owned local Blueprint, and each Provider used by that Blueprint in the selected shop SHALL map to one Blueprint Offering. Repeated imports SHALL update matching records in place, preserve stable local relationships where valid, and SHALL NOT delete records merely because they are absent from a later shop-product response. This change SHALL NOT automatically merge or delete existing local catalog records created by earlier product-level imports.
 
-#### Scenario: Same shop product is imported twice
-- **WHEN** the user imports the same Printify shop product twice
-- **THEN** the second import updates the existing local records
-- **AND** it does not create duplicate Blueprints, offerings, options, option values, variants, or placeholders
+#### Scenario: Same Blueprint and Provider are imported repeatedly
+- **WHEN** the user imports the same Blueprint and used Provider set more than once
+- **THEN** subsequent imports update the existing local Blueprint, offerings, options, option values, variants, and placeholders
+- **AND** do not create duplicates for the same stable Printify identities
 
-#### Scenario: Shop product data changes
-- **WHEN** a later import changes a shop product title, description, selected options, sellable-variant availability, or design-area data
-- **THEN** matching local records are updated by the stable shop-product and provider identities
-- **AND** local records not present in that response remain available for local review or lifecycle handling
+#### Scenario: Shop product configurations differ
+- **WHEN** multiple shop products share a Blueprint and Provider but enable different subsets of that Provider's sellable Variants
+- **THEN** the local Offering contains the Provider's full supported sellable Variant set
+- **AND** the enabled-variant subset of an individual shop product does not restrict the catalog import
 
-### Requirement: Catalog import maps supported provider data safely
-The import SHALL map each selected Printify shop product's product identity, Blueprint identity, Print Provider identity, options, selected variants, and print areas/placeholders into the existing local catalog model, retain the shop-product and provider identities needed for future updates, and reject malformed or relationship-inconsistent payloads without partially committing the import. For selected shop-product imports, the local Blueprint name SHALL be derived from the authoritative catalog Blueprint metadata using the non-empty brand and model separated by one space; when either is unavailable, the catalog Blueprint title SHALL be used.
+#### Scenario: Shop catalog later omits a Blueprint or Provider
+- **WHEN** a later shop retrieval no longer includes a previously imported Blueprint or Provider
+- **THEN** the import does not delete the existing local Blueprint, Offering, or related local records
+- **AND** those records remain available for local review or lifecycle handling
 
-#### Scenario: Blueprint includes options, variants, and design areas
-- **WHEN** a valid provider response contains color or size options, sellable variants, and print areas applying to variant subsets
-- **THEN** the local offering contains typed option values, concrete sellable variants, and design areas/placeholders with the correct compatibility relationships
+#### Scenario: Earlier product-level imports exist
+- **WHEN** local catalog records from an earlier product-level import coexist with a new Blueprint-level import
+- **THEN** the import preserves those earlier records and their relationships
+- **AND** it does not silently merge, archive, or delete them
 
-#### Scenario: Selected shop product has a catalog identity
-- **WHEN** a selected shop product has a `blueprint_id` and the catalog Blueprint provides brand `Gildan` and model `64000`
+
+### Requirement: Catalog import maps complete used Provider catalogs safely
+For each selected Blueprint, the import SHALL include only distinct Print Providers used by products with that Blueprint in the selected shop. For each included Provider, it SHALL import the Provider's complete supported sellable Variant set, including the corresponding typed Option choices and explicit Variant-to-Option Value combinations, from authoritative Printify catalog data. A sellable Variant is a concrete Provider-catalog combination that Printify reports as enabled and available. The import SHALL NOT synthesize a Cartesian product of Option Values. Provider identities, Option identities, Option Value identities, Variant identities, and print-area compatibility SHALL be retained and validated before persistence. The local Blueprint name SHALL use the non-empty catalog brand and model joined by one space, falling back to the catalog Blueprint title when either is unavailable. Malformed or relationship-inconsistent selected data SHALL fail without partially committing the import.
+
+#### Scenario: Selected Blueprint has multiple used Providers
+- **WHEN** products in the selected shop use two distinct Providers for the selected Blueprint
+- **THEN** the import creates or updates one local Blueprint
+- **AND** creates or updates one Offering for each of the two used Providers
+- **AND** does not import Providers that are not used by products in that shop for that Blueprint
+
+#### Scenario: Provider catalog has supported option combinations
+- **WHEN** the Provider catalog reports Color and Size Option Values and explicit enabled, available Variant combinations
+- **THEN** the local Offering contains the reported Option Values and every enabled, available concrete Variant with its exact Option Value memberships
+- **AND** it does not fabricate combinations that Printify does not report as Variants
+- **AND** it does not omit a sellable Variant merely because no individual shop product currently enables it
+
+#### Scenario: Variant is disabled or unavailable
+- **WHEN** the Provider catalog reports a Variant as disabled or unavailable
+- **THEN** that Variant is not imported as a sellable Variant
+
+#### Scenario: Blueprint has a catalog identity
+- **WHEN** a selected shop Blueprint resolves to catalog brand `Gildan` and model `64000`
 - **THEN** the imported local Blueprint is named `Gildan 64000`
-- **AND** the shop product title is not used as the Blueprint name
 
 #### Scenario: Catalog identity fields are incomplete
-- **WHEN** a selected shop product resolves to a catalog Blueprint with an empty brand or model
+- **WHEN** a selected shop Blueprint resolves to catalog metadata with an empty brand or model
 - **THEN** the imported local Blueprint uses the catalog Blueprint title as its name
 
-#### Scenario: Catalog Blueprint lookup fails
-- **WHEN** the catalog Blueprint metadata required for a selected shop-product import cannot be retrieved
-- **THEN** the import returns a recoverable provider error
+#### Scenario: Catalog metadata or option mapping cannot be resolved
+- **WHEN** required Blueprint, Provider, Option, Option Value, Variant, or print-area relationship data cannot be retrieved or resolved
+- **THEN** the import returns a recoverable provider or validation error
 - **AND** no local catalog records from that import are committed
 
 #### Scenario: Malformed payload is received
-- **WHEN** a response contains missing required identity, duplicate provider identity, invalid dimensions, or a variant/area reference that cannot be resolved
+- **WHEN** a response contains missing required identity, duplicate stable identity, invalid dimensions, or a Variant referring to an unknown Option Value or print area
 - **THEN** the import fails with a safe validation result
 - **AND** no records from that import are committed
 
-#### Scenario: Multiple products use one Printify Blueprint
-- **WHEN** two selected shop products use the same Printify Blueprint but have different product identities or configurations
-- **THEN** the import keeps them distinguishable as separate selectable and locally matchable shop products
-- **AND** importing one does not update or merge the other
+
+### Requirement: Printify catalog selection uses accessible virtualized rows
+The Store Editor SHALL present each distinct Blueprint discovered from the selected Printify shop exactly once in a virtualized grid with fixed-height rows and aligned columns for selection, Blueprint name, Providers used, and shop-product context or count. Selection SHALL be made through a keyboard-accessible checkbox in each row and SHALL remain attached to the stable Printify Blueprint ID when rows are recycled. Each checkbox's accessible name SHALL identify the Blueprint and its used Providers. Long visible text MAY be trimmed only when the complete value remains available through a tooltip and the accessible name. The grid SHALL not add search, sorting, or paging, and SHALL preserve full-shop retrieval, explicit confirmation, Store scoping, draft preservation, and import idempotency.
+
+#### Scenario: Many shop products resolve to fewer Blueprints
+- **WHEN** Printify shop retrieval returns many products and some products share Blueprint identities
+- **THEN** the grid presents one row per distinct Blueprint, with its Provider and shop-product context
+- **AND** only rows needed for the current viewport are realized
+- **AND** the grid does not provide search, sorting, or paging
+
+#### Scenario: Selection survives row recycling
+- **WHEN** the user selects multiple Blueprints and scrolls until their rows are recycled out of view
+- **THEN** the selections remain associated with the same stable Blueprint identities
+- **AND** confirming import submits exactly the selected Blueprint IDs
+
+#### Scenario: Long Blueprint or Provider text remains available
+- **WHEN** a Blueprint name or Provider summary is too long to fit in a fixed-height row
+- **THEN** the visible text may be trimmed with an ellipsis
+- **AND** the complete value is available from its tooltip and the checkbox accessible name
+
+
+### Requirement: Printify catalog retrieval and import report progress
+The Store Editor SHALL show phase-aware progress while retrieving the selected shop's paginated products, resolving Blueprint and Provider catalogs, preparing local catalog changes, and saving the import. Product scanning progress SHALL report the number of products scanned and the total when Printify supplies it. Provider-catalog progress SHALL report completed and total selected Blueprint/Provider pairs. A failed post-request import SHALL record a safe diagnostic event containing the failing local phase and exception summary in the existing technical telemetry monitor; it SHALL NOT include credentials, authorization headers, or raw provider response bodies.
+
+#### Scenario: Shop products are scanned from paginated responses
+- **WHEN** the selected Printify shop contains many products
+- **THEN** each product's Blueprint ID, Provider ID, and available Option/value definitions are read from the paginated product response
+- **AND** the importer does not issue a separate product-detail request for every product solely to retrieve Option/value definitions
+- **AND** progress reports the number of products scanned and total products when available
+
+#### Scenario: Selected Provider catalogs are loaded
+- **WHEN** the user confirms one or more Blueprints
+- **THEN** progress reports completion across the distinct selected Blueprint/Provider pairs
+- **AND** each pair's authoritative catalog Variant and Placeholder data is retrieved once for the import
+
+#### Scenario: Local import fails after successful provider requests
+- **WHEN** provider requests succeed but snapshot mapping or persistence fails
+- **THEN** the user sees a safe recoverable failure message
+- **AND** the technical telemetry monitor records the local failure phase and sanitized exception summary
+- **AND** no imported catalog records are partially committed
+
 
 ### Requirement: Import failure states are safe and recoverable
 The application SHALL expose loading, empty, cancellation, authentication/permission, rate-limit, timeout/network, malformed-response, and persistence-error states using user-safe messages, and SHALL never display credentials, raw response bodies, or request headers.
@@ -97,22 +166,3 @@ The application SHALL expose loading, empty, cancellation, authentication/permis
 - **WHEN** the user cancels an in-flight retrieval or import
 - **THEN** the operation stops or completes without publishing stale results into a different Store context
 - **AND** the UI returns to a stable non-busy state
-
-### Requirement: Printify catalog selection uses accessible virtualized rows
-The Store Editor SHALL present all loaded Printify shop products in a virtualized grid with fixed-height rows and aligned columns for selection, Blueprint name, shop-product title, and product/provider identity. Selection SHALL be made through a keyboard-accessible checkbox in each row and SHALL remain attached to the stable shop-product identity when rows are recycled. Each selection checkbox's accessible name SHALL include the full Blueprint name and shop-product title. Long visible text MAY be trimmed only when the complete value remains available through a tooltip and the selection's accessible name. The grid SHALL not add search, sorting, or paging, and SHALL not change full-shop retrieval, explicit confirmation, Store scoping, draft preservation, or import idempotency.
-
-#### Scenario: Many products are displayed in a virtualized grid
-- **WHEN** Printify shop-product retrieval completes with a large result set
-- **THEN** all products are available in the selection grid with aligned Blueprint, shop-product title, and product/provider identity columns
-- **AND** only the rows needed for the current viewport are realized
-- **AND** the grid does not provide search, sorting, or paging
-
-#### Scenario: Selection survives row recycling
-- **WHEN** the user selects multiple products and scrolls until their rows are recycled out of view
-- **THEN** the selections remain associated with the same stable shop-product identities
-- **AND** confirming import submits exactly the selected product IDs
-
-#### Scenario: Long product text remains available
-- **WHEN** a Blueprint name or shop-product title is too long to fit in a fixed-height row
-- **THEN** the visible text may be trimmed with an ellipsis
-- **AND** the complete value is available from its tooltip and the checkbox accessible name

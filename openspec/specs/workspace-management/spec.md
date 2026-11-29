@@ -3,9 +3,7 @@
 ## Purpose
 
 Defines user-facing workspace lifecycle and active workspace selection behavior for separating personal, client, portfolio, and project settings.
-
 ## Requirements
-
 ### Requirement: Workspace management creates workspaces
 FusionCanvas SHALL allow users to create workspaces as top-level organizational scopes for separate personal, client, brand portfolio, or project settings.
 
@@ -112,25 +110,36 @@ FusionCanvas SHALL allow users to select an active workspace as the top-level sc
 - **THEN** FusionCanvas clears or reselects the active store and active niche only from records that belong to the newly active workspace
 - **AND** stores from the previously active workspace do not remain selected
 
-### Requirement: Settings delegates workspace administration
-FusionCanvas SHALL launch the existing workspace-management workflow from the Workspace settings section without duplicating workspace selection, creation, editing, archive, restore, or deletion behavior in Settings.
+### Requirement: Main navigation exposes active workspace selection and management
+FusionCanvas SHALL provide an actionable active-workspace control in the workspace navigation pane, separate from the global utility rail, for switching workspaces and opening the existing workspace-management surface.
 
-#### Scenario: User activates Manage workspaces
-- **WHEN** the user activates `Manage workspaces` in the Workspace settings section
-- **THEN** FusionCanvas opens one workspace-management window using the current workspace-management state
-- **AND** the Settings window remains available behind the focused management window
+#### Scenario: User opens the workspace selector
+- **WHEN** the user activates the current workspace control in the navigation pane
+- **THEN** FusionCanvas presents the available active workspaces and a `Manage workspaces` action
+- **AND** the selected workspace is visibly identified
 
-#### Scenario: User attempts to open workspace management again
-- **WHEN** the workspace-management window is already open
-- **THEN** FusionCanvas does not create a duplicate workspace-management window
-- **AND** the existing management window remains the active management surface
+#### Scenario: User switches to an active workspace
+- **WHEN** the user selects a different active workspace from the navigation-pane selector
+- **THEN** FusionCanvas changes the active workspace using the existing workspace-switch behavior
+- **AND** the selected store and navigation context are refreshed or cleared according to existing workspace-selection rules
+- **AND** the selected workspace name updates in the navigation pane
+
+#### Scenario: No workspace is selected
+- **WHEN** no active workspace is selected
+- **THEN** the navigation-pane control displays `No workspace`
+- **AND** it still offers `Manage workspaces` so the user can create or select a workspace
+
+#### Scenario: User opens workspace management
+- **WHEN** the user activates `Manage workspaces` from the workspace selector
+- **THEN** FusionCanvas opens or focuses one existing workspace-management window
+- **AND** that window remains the only surface for workspace creation, editing, import/export, archive, restore, and deletion
 
 #### Scenario: User closes workspace management
-- **WHEN** the user closes the workspace-management window
-- **THEN** the Settings window returns to the foreground with the Workspace section still selected
-- **AND** keyboard focus returns to `Manage workspaces`
+- **WHEN** the workspace-management window closes
+- **THEN** the main window retains the current workspace and document context
+- **AND** keyboard focus returns to the workspace control that opened it when that control remains available
 
-#### Scenario: Workspace management changes active workspace
-- **WHEN** the user selects a different active workspace in workspace management
-- **THEN** the existing workspace selection, store reset, navigation refresh, and empty-state rules are preserved
-- **AND** Settings adds no second workspace mutation path
+#### Scenario: Workspace selection is available only through active choices
+- **WHEN** the workspace selector lists choices
+- **THEN** it offers active workspaces only
+- **AND** archived workspaces remain reviewable and restorable through workspace management
