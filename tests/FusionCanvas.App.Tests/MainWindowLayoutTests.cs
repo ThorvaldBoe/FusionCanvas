@@ -167,6 +167,30 @@ public class MainWindowConstructionTests
     }
 
     [AvaloniaFact]
+    public void ListingShowsSelectedTemplateCoverageAndUncoveredColorGuidance()
+    {
+        using var fixture = new MainWindowFixture();
+        fixture.ViewModel.OpenFromNavigation(fixture.FirstItemContext());
+        fixture.ViewModel.SelectWorkflowStage(WorkflowStage.Listing);
+        var coverage = new MockupTemplateRequestCoverage([
+            new(Guid.NewGuid(), "Black", MockupTemplateColorCoverageStatus.Covered, [Guid.NewGuid()], ["Black / M"], [Guid.NewGuid()], "Covered."),
+            new(Guid.NewGuid(), "Navy", MockupTemplateColorCoverageStatus.MissingSource, [Guid.NewGuid()], ["Navy / M"], [], "No source image matches.")
+        ]);
+        var selected = new MockupTemplateOptionViewModel(Guid.NewGuid(), "Front", coverage);
+        fixture.ViewModel.ListingTool.Templates.Add(selected);
+        fixture.ViewModel.ListingTool.SelectedTemplate = selected;
+        fixture.PumpLayout();
+
+        var summary = fixture.FindControl<TextBlock>(control => AutomationProperties.GetName(control) == "Selected template Color coverage");
+        var guidance = fixture.FindControl<TextBlock>(control => AutomationProperties.GetName(control) == "Selected template uncovered Colors");
+
+        Assert.Equal("1 of 2 selected Colors are covered. Offering-wide coverage is incomplete.", summary.Text);
+        Assert.Equal("Navy: No source image matches.", guidance.Text);
+        Assert.True(summary.IsVisible);
+        Assert.True(guidance.IsVisible);
+    }
+
+    [AvaloniaFact]
     public void ListingMockupGalleryExposesInspectableOutputActions()
     {
         using var fixture = new MainWindowFixture();

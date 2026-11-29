@@ -6,4 +6,5 @@ public sealed record MockupTemplateEligibilityDiagnostic(
     Guid TemplateId,
     string TemplateName,
     IReadOnlyList<MockupTemplateReadinessBlocker> Blockers,
-    MockupTemplateCoveragePlan? CoveragePlan = null);
+    MockupTemplateCoveragePlan? CoveragePlan = null,
+    MockupTemplateRequestCoverage? RequestCoverage = null);

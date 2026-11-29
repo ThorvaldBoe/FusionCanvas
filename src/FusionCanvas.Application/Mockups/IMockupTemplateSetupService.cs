@@ -14,4 +14,5 @@ public interface IMockupTemplateSetupService
     Task<MockupTemplateSetupResult> RestoreTemplateAsync(ArchiveMockupTemplateRequest request, CancellationToken cancellationToken = default);
     Task<MockupTemplateSetupResult> UpdateTemplateAsync(UpdateMockupTemplateRequest request, CancellationToken cancellationToken = default);
     Task<EligibleMockupTemplateResult> GetEligibleTemplatesAsync(Guid storeId, Guid offeringId, Guid? requestedTemplateId = null, CancellationToken cancellationToken = default);
+    Task<EligibleMockupTemplateResult> GetTemplatesForGenerationAsync(Guid storeId, Guid offeringId, IReadOnlyList<MockupTemplateColorRequest> requestedColors, Guid? requestedTemplateId = null, CancellationToken cancellationToken = default);
 }

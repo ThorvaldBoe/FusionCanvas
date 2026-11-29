@@ -434,6 +434,42 @@ public sealed class MockupTemplateSetupService : IMockupTemplateSetupService
         return new(true, null, candidates.Where(value => eligibleIds.Contains(value.Id) && (requestedTemplateId is null || value.Id == requestedTemplateId)).ToArray(), [], diagnostics);
     }
 
+    public async Task<EligibleMockupTemplateResult> GetTemplatesForGenerationAsync(
+        Guid storeId,
+        Guid offeringId,
+        IReadOnlyList<MockupTemplateColorRequest> requestedColors,
+        Guid? requestedTemplateId = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(requestedColors);
+        var snapshot = await _repository.LoadAsync(cancellationToken).ConfigureAwait(false);
+        var state = BuildState(snapshot, storeId);
+        var candidates = state.Templates.Where(value => value.BlueprintOfferingId == offeringId && !value.IsArchived
+            && (requestedTemplateId is null || value.Id == requestedTemplateId)).ToArray();
+        var diagnostics = candidates.Select(template =>
+        {
+            var readiness = (state.Readiness ?? []).SingleOrDefault(value => value.TemplateId == template.Id);
+            var variants = snapshot.OfferingVariants.Where(value => value.OfferingId == offeringId && !value.IsArchived).ToArray();
+            var images = snapshot.MockupTemplateSourceImages.Where(value => value.MockupTemplateId == template.Id).ToArray();
+            var requestCoverage = MockupTemplateGenerationCoveragePolicy.Evaluate(template, requestedColors, variants,
+                snapshot.OfferingPlaceholders, images, snapshot.MockupTemplateSourceImageOptionValues,
+                snapshot.OfferingOptions, snapshot.OfferingOptionValues);
+            var coveragePlan = MockupTemplateCoveragePlanner.Plan(template.Id, template.TargetPlaceholderId,
+                variants.Where(value => template.TargetPlaceholderId is Guid targetId
+                    && snapshot.OfferingPlaceholders.Any(area => area.Id == targetId && !area.IsArchived && area.VariantIds.Contains(value.Id))),
+                images.Where(value => !value.IsArchived), snapshot.MockupTemplateSourceImageOptionValues,
+                snapshot.OfferingOptions, snapshot.OfferingOptionValues);
+            return new MockupTemplateEligibilityDiagnostic(template.Id, template.Name,
+                readiness?.Blockers ?? [], coveragePlan, requestCoverage);
+        }).ToArray();
+        var availability = diagnostics.ToDictionary(value => value.TemplateId, value => value.RequestCoverage);
+        var available = candidates.Where(value => availability[value.Id]?.IsAvailable == true)
+            .OrderByDescending(value => availability[value.Id]?.IsComplete == true)
+            .ThenBy(value => value.Name, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        return new(true, null, available, [], diagnostics);
+    }
+
     private static string? ValidateCompatibility(WorkspaceSnapshot snapshot, Guid offeringId, OfferingPlaceholder? placeholder, IEnumerable<Guid> colorIds)
     {
         if (placeholder is null) return null;

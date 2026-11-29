@@ -38,8 +38,11 @@ public sealed class MockupGenerationService : IMockupGenerationService
         if (item is null) return new(itemId, null, true, "Item was not found.", [], null, [], [], "Item was not found.", null);
         var config = snapshot.ItemListingConfigurations.SingleOrDefault(value => value.ItemId == itemId);
         if (config is null) return new(itemId, null, isReadOnly, readOnlyReason, [], null, Outputs(snapshot, itemId), [], "Select an Offering in Design before generating mockups.", null, [], ReadNotice(item.MetadataJson));
-        var eligible = await _templates.GetEligibleTemplatesAsync(item.StoreId, config.OfferingId, cancellationToken: cancellationToken).ConfigureAwait(false);
         var colors = ResolveListingColors(snapshot, itemId).Select(value => value.Name).OrderBy(value => value).ToArray();
+        var requestedColors = ResolveListingColors(snapshot, itemId)
+            .Select(value => new MockupTemplateColorRequest(ResolveColorOptionValueId(snapshot, config.OfferingId, value.ColorOptionValueId, value.Name), value.Name))
+            .ToArray();
+        var eligible = await _templates.GetTemplatesForGenerationAsync(item.StoreId, config.OfferingId, requestedColors, cancellationToken: cancellationToken).ConfigureAwait(false);
         var outputs = Outputs(snapshot, itemId);
         var blocked = colors.Length == 0
             ? "Select at least one product Color in Listing before generating mockups."
@@ -49,8 +52,8 @@ public sealed class MockupGenerationService : IMockupGenerationService
                     ? null
                     : eligible.CandidateDiagnostics.Count == 0
                         ? "No Mockup Templates are configured for this Offering. Add one in Store settings."
-                        : "No ready Mockup Templates are available. Complete the requirements shown below in Store settings.";
-        var diagnostics = eligible.Templates.Count == 0 ? eligible.CandidateDiagnostics : [];
+                        : "No Mockup Template covers any selected Color safely. Review the coverage guidance and complete its requirements in Store settings.";
+        var diagnostics = eligible.CandidateDiagnostics;
         return new(itemId, config.OfferingId, isReadOnly, readOnlyReason, eligible.Templates, eligible.Templates.FirstOrDefault()?.Id, outputs, colors, blocked, eligible.Error, diagnostics, ReadNotice(item.MetadataJson));
     }
 
@@ -65,8 +68,21 @@ public sealed class MockupGenerationService : IMockupGenerationService
             return MockupGenerationResult.Failure("Select a ready Mockup Template for the Item's active Offering.");
         var resolutionPolicy = MockupOutputResolutionSettingsService.ReadPolicy(store.MetadataJson);
 
-        var eligible = await _templates.GetEligibleTemplatesAsync(item.StoreId, config.OfferingId, request.TemplateId, cancellationToken).ConfigureAwait(false);
-        if (!eligible.Succeeded || eligible.Templates.Count == 0) return MockupGenerationResult.Failure(eligible.Error ?? "The selected Mockup Template is not ready.");
+        var colors = ResolveListingColors(snapshot, item.Id).ToArray();
+        var requestedColors = colors.Select(value => new MockupTemplateColorRequest(
+            ResolveColorOptionValueId(snapshot, config.OfferingId, value.ColorOptionValueId, value.Name), value.Name)).ToArray();
+        var eligible = await _templates.GetTemplatesForGenerationAsync(item.StoreId, config.OfferingId, requestedColors, request.TemplateId, cancellationToken).ConfigureAwait(false);
+        if (!eligible.Succeeded || eligible.Templates.Count == 0)
+        {
+            var coverageDiagnostics = eligible.CandidateDiagnostics
+                .SelectMany(value => value.RequestCoverage?.Colors ?? [])
+                .Where(value => value.Status != MockupTemplateColorCoverageStatus.Covered)
+                .Select(value => new MockupGenerationDiagnostic(value.ColorValue, value.Explanation))
+                .ToArray();
+            return coverageDiagnostics.Length == 0
+                ? MockupGenerationResult.Failure(eligible.Error ?? "The selected Mockup Template cannot generate any selected Color.")
+                : new(false, eligible.Error ?? "The selected Mockup Template cannot generate any selected Color.", [], coverageDiagnostics);
+        }
         var revision = snapshot.MockupTemplateRevisions.SingleOrDefault(value => value.MockupTemplateId == template.Id && value.RevisionNumber == template.CurrentRevision);
         if (revision is null) return MockupGenerationResult.Failure("The selected Mockup Template revision was not found.");
 
@@ -74,7 +90,6 @@ public sealed class MockupGenerationService : IMockupGenerationService
         var conditions = snapshot.MockupTemplateRevisionSourceImageOptionValues
             .Where(value => revisionImages.Any(image => image.Id == value.RevisionSourceImageId))
             .ToLookup(value => value.RevisionSourceImageId, value => value.OptionValueId);
-        var colors = ResolveListingColors(snapshot, item.Id).ToArray();
         var results = new List<MockupGenerationOutput>();
         var diagnostics = new List<MockupGenerationDiagnostic>();
         try
@@ -178,6 +193,22 @@ public sealed class MockupGenerationService : IMockupGenerationService
         return assignment?.AssetId is Guid assetId && snapshot.Assets.Any(value => value.Id == assetId && value.Kind == AssetKind.ExportedImage)
             ? assetId
             : null;
+    }
+
+    private static Guid? ResolveColorOptionValueId(WorkspaceSnapshot snapshot, Guid offeringId, Guid? colorOptionValueId, string colorName)
+    {
+        if (colorOptionValueId is Guid id)
+        {
+            return snapshot.OfferingOptionValues.Any(value => value.Id == id && value.OfferingId == offeringId && !value.IsArchived)
+                ? id
+                : null;
+        }
+
+        return snapshot.OfferingOptionValues.FirstOrDefault(value => value.OfferingId == offeringId
+            && string.Equals(value.Value, colorName, StringComparison.OrdinalIgnoreCase)
+            && !value.IsArchived
+            && snapshot.OfferingOptions.Any(option => option.Id == value.OptionId && option.OfferingId == offeringId
+                && option.OptionKind == OptionKind.Color && !option.IsArchived))?.Id;
     }
 
     private static IReadOnlyList<(string Name, Guid? ColorOptionValueId, Guid ArtworkVariantId)> ResolveListingColors(WorkspaceSnapshot snapshot, Guid itemId)
