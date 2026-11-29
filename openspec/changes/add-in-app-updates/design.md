@@ -47,6 +47,10 @@ Alternatives considered:
 
 The running product version comes from `IApplicationVersionProvider.ProductVersion`. The manifest carries a stable SemVer product version. The update policy offers an update only when the advertised version is strictly newer; equal, older, malformed, prerelease-incompatible, or unsupported metadata is not installable. Commit identifiers remain diagnostics, not update ordering.
 
+### Make installer capability an explicit release-build opt-in
+
+The application build defaults to development identity and no installer capability. The tagged-release workflow passes an explicit MSBuild property that enables installer download and handoff for its published build. Candidate installer workflows and ordinary local builds omit the property. About presents a concise `Development build` label while retaining the repository-derived product version and commit diagnostics. Development builds continue update checks so contributors can see whether a release exists, but the status explains that installation is available only to installed release builds; no download or final install action is offered. The update service enforces the same capability boundary so direct calls cannot bypass the UI.
+
 ### Verify before launch and keep the handoff explicit
 
 The download adapter writes to an isolated temporary update directory, enforces a bounded installer size, computes SHA-256, and compares it using a constant-time digest comparison. Only a verified file can reach the installer launcher. The UI then presents a final restart/install action. On confirmation it flushes application settings, starts the verified NSIS executable, and requests shutdown. The updater does not rewrite the installed directory or user data itself.
@@ -85,8 +89,11 @@ None for this module. Code signing, rollback, non-Windows packages, and alternat
 1. Add immutable update models, SemVer comparison policy, source/installer-launcher ports, and application orchestration in `src/FusionCanvas.Application/Updates` with focused Application tests.
 2. Add the GitHub manifest client, bounded download/checksum service, temp-file cleanup, and Windows installer launcher in `src/FusionCanvas.Integration/Updates`; add handler-driven Integration tests with no live network.
 3. Add a presentation coordinator/view model owned by `FusionCanvas.App`, wire it through `AppServices`/`AppServicesFactory`, start the non-blocking check after the main window is available, and add the compact shell button plus About/settings update states.
-4. Add framework-free view-model tests and Avalonia headless tests for visibility, loading, available, error, cancellation, ready-to-install, and explicit install states. No new Appium journey is warranted: the native installer handoff is already covered by the Windows installer smoke harness, while the updater’s lower-layer process-launch seam is deterministic.
-5. Add the tag-triggered release workflow and manifest generation, document the stable release/update channel, run strict OpenSpec validation, and execute the full deterministic solution baseline.
+4. Add an explicit release-build property to the tagged-release publish command; local builds and candidate installer workflows retain the development default.
+5. Add a build identity in the App layer, expose the development label in About, and pass installer capability into update presentation and orchestration.
+6. Enforce capability at both the view-model and application service boundaries; retain update discovery in development builds without permitting download or apply.
+7. Add framework-free view-model tests and Avalonia headless tests for visibility, loading, available, error, cancellation, ready-to-install, and explicit install states, including development and release build behavior. No new Appium journey is warranted: the native installer handoff is already covered by the Windows installer smoke harness, while the updater’s lower-layer process-launch seam is deterministic.
+8. Add the tag-triggered release workflow and manifest generation, document the stable release/update channel, run strict OpenSpec validation, and execute the full deterministic solution baseline.
 
 ## Acceptance-to-Verification Plan
 

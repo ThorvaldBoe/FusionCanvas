@@ -72,7 +72,8 @@ public static class AppServicesFactory
             AvaloniaClipboardService.Instance,
             telemetry,
             telemetryContext,
-            new TermsConsentService(settingsStore));
+            new TermsConsentService(settingsStore),
+            isDevelopmentBuild: BuildIdentity.IsDevelopmentBuild);
         var updateHttpClient = new HttpClient(new GitHubReleaseAssetRedirectHandler(
             new HttpClientHandler { AllowAutoRedirect = false }))
         {
@@ -120,7 +121,8 @@ public static class AppServicesFactory
             new AppUpdateApplicationLifecycle(
                 settings.FlushAsync,
                 requestShutdown ?? (() => { })),
-            UpdatePlatform.WindowsX64);
+            UpdatePlatform.WindowsX64,
+            allowInstallUpdates: !BuildIdentity.IsDevelopmentBuild);
     }
 }
 

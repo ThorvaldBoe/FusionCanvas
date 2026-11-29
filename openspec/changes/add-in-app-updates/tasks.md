@@ -26,9 +26,13 @@
 - [x] 4.4 Add focused view-model tests and Avalonia headless tests for update-button visibility, accessible labeling, async state transitions, retry/cancel behavior, ready-to-install confirmation, and settings/About bindings.
 - [x] 4.5 Expose the cancellation action while an installer download is active and add headless UI, view-model, and integration cleanup regression coverage.
 
+- [x] 4.6 Default local and candidate builds to a visible development identity and read-only update discovery; explicitly enable update download/install only for tagged release builds, with enforcement in presentation and application orchestration.
+- [x] 4.7 Add focused application and Avalonia headless coverage for the About label, development update availability without download/install actions, and release-build installer actions.
+
 ## 5. Verification and acceptance evidence
 
 - [x] 5.1 Add or update `openspec/changes/add-in-app-updates/verification.md` so every stable-release and in-app-update scenario maps to a concrete test, workflow, or source-review result, including the explicit no-Appium rationale.
 - [x] 5.2 Run focused Application, Integration, and App tests, then run `dotnet test .\\FusionCanvas.sln` and record any environment limitation separately from feature evidence.
 - [x] 5.3 Run `openspec validate add-in-app-updates --strict`, review changed-scope drift, and correct the proposal, specs, design, or tasks if implementation exposes a mismatch.
+- [x] 5.5 Map the development-build and release-build scenarios to build-workflow inspection, application/view-model checks, and About headless coverage.
 - [ ] 5.4 Verify a hosted tagged release workflow with a disposable/test release path, confirm manifest and asset alignment, and verify the update-client fixture against the published contract without installing over the contributor's normal application data.

@@ -151,6 +151,10 @@
                 <TextBlock Text="{Binding Version.ProductVersion, StringFormat='Version {0}'}"
                            FontSize="{DynamicResource Token.Typography.SectionHeading}"
                            Foreground="{DynamicResource PrimaryTextBrush}" />
+                <TextBlock Text="Development build — release installation is disabled."
+                           IsVisible="{Binding IsDevelopmentBuild}"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           AutomationProperties.AutomationId="About.DevelopmentBuild" />
               </StackPanel>
               <Border Padding="{DynamicResource Token.Layout.Padding.Uniform.Group}"
                       Background="{DynamicResource PanelSurfaceBrush}"

@@ -30,6 +30,27 @@ public sealed class UpdateViewModelTests
     }
 
     [Fact]
+    public async Task DevelopmentBuild_CanCheckButCannotDownloadOrInstall()
+    {
+        var service = new FakeUpdateService
+        {
+            CheckResult = new UpdateCheckResult(UpdateCheckStatus.UpdateAvailable, Manifest("0.3.0")),
+            Package = new VerifiedUpdatePackage(Manifest("0.3.0"), "C:\\Temp\\setup.exe")
+        };
+        var vm = new UpdateViewModel(service, allowInstallUpdates: false);
+
+        await ExecuteAsync(vm.CheckCommand);
+
+        Assert.True(vm.IsUpdateAvailable);
+        Assert.True(vm.IsUpdateActionVisible);
+        Assert.Contains("available for installed builds", vm.StatusMessage, StringComparison.Ordinal);
+        Assert.False(vm.IsDownloadCommandVisible);
+        Assert.False(vm.UpdateCommand.CanExecute(null));
+        Assert.False(vm.InstallCommand.CanExecute(null));
+        Assert.Empty(service.Downloads);
+    }
+
+    [Fact]
     public async Task ChangingTrackClearsTheOldCandidateAndRechecksThatTrack()
     {
         var service = new FakeUpdateService { CheckResult = new UpdateCheckResult(UpdateCheckStatus.UpdateAvailable, Manifest("0.3.0")) };
@@ -248,6 +269,7 @@ public sealed class UpdateViewModelTests
         public bool BlockDownload { get; set; }
         public TaskCompletionSource<bool> DownloadStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public List<UpdateTrack> CheckTracks { get; } = [];
+        public List<UpdateManifest> Downloads { get; } = [];
         public UpdateTrack LastTrack => CheckTracks.LastOrDefault();
 
         public Task<UpdateCheckResult> CheckForUpdateAsync(UpdateTrack track = UpdateTrack.Stable, CancellationToken cancellationToken = default)
@@ -258,6 +280,7 @@ public sealed class UpdateViewModelTests
 
         public async Task<VerifiedUpdatePackage> DownloadAsync(UpdateManifest manifest, IProgress<UpdateDownloadProgress>? progress = null, CancellationToken cancellationToken = default)
         {
+            Downloads.Add(manifest);
             if (BlockDownload)
             {
                 DownloadStarted.TrySetResult(true);

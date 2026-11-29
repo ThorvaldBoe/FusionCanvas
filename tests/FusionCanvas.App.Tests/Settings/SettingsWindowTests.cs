@@ -392,7 +392,8 @@ public class SettingsWindowTests
             new AvaloniaApplicationThemeController(),
             ApplicationSettings.Default,
             loadWarning: null,
-            updateService: updateService);
+            updateService: updateService,
+            isDevelopmentBuild: false);
         settings.OpenCommand.Execute(null);
         settings.SelectedSection = SettingsSection.About;
         var window = new SettingsWindow { DataContext = settings };
@@ -420,6 +421,54 @@ public class SettingsWindowTests
     }
 
     [AvaloniaFact]
+    public async Task AboutSection_IdentifiesDevelopmentBuildAndKeepsUpdateReadOnly()
+    {
+        var updateService = new FakeUpdateService
+        {
+            CheckResult = new UpdateCheckResult(UpdateCheckStatus.UpdateAvailable, new UpdateManifest(
+                UpdateManifestValidator.CurrentSchemaVersion,
+                "0.3.0",
+                UpdatePlatform.WindowsX64,
+                UpdateTrack.Stable,
+                "v0.3.0",
+                new string('C', 40),
+                new Uri("https://github.com/ThorvaldBoe/FusionCanvas/releases/download/v0.3.0/FusionCanvas-0.3.0-win-x64-Setup.exe"),
+                new string('A', 64),
+                new Uri("https://github.com/ThorvaldBoe/FusionCanvas/releases/tag/v0.3.0"),
+                new Uri("https://github.com/ThorvaldBoe/FusionCanvas/releases/download/v0.3.0/FusionCanvas-0.3.0-win-x64-Setup.exe.sigstore.json")))
+        };
+        var settings = new SettingsViewModel(
+            new InMemoryApplicationSettingsStore(),
+            new AvaloniaApplicationThemeController(),
+            ApplicationSettings.Default,
+            loadWarning: null,
+            updateService: updateService);
+        settings.OpenCommand.Execute(null);
+        settings.SelectedSection = SettingsSection.About;
+        var window = new SettingsWindow { DataContext = settings };
+
+        try
+        {
+            window.Show();
+            PumpLayout(window);
+
+            Assert.NotNull(FindControl<TextBlock>(window, text => text.IsVisible && text.Text == "Development build — release installation is disabled."));
+            var checkButton = FindControl<Button>(window, button => (button.Content as string) == "Check for updates" && button.IsVisible);
+            Assert.NotNull(checkButton);
+            checkButton!.Command!.Execute(null);
+            await ((FusionCanvas.App.Commands.AsyncRelayCommand)settings.Updates.CheckCommand).ExecutionTask!
+                .WaitAsync(TimeSpan.FromSeconds(3));
+            PumpLayout(window);
+
+            Assert.True(settings.Updates.IsUpdateAvailable);
+            Assert.NotNull(FindControl<TextBlock>(window, text => text.IsVisible && text.Text!.Contains("available for installed builds", StringComparison.Ordinal)));
+            Assert.Null(FindControl<Button>(window, button => (button.Content as string) == "Download update" && button.IsVisible));
+            Assert.Null(FindControl<Button>(window, button => (button.Content as string) == "Install update" && button.IsVisible));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task AboutSection_ShowsEnabledCancelDuringDownloadAndReturnsToAvailable()
     {
         var updateService = new FakeUpdateService
@@ -442,7 +491,8 @@ public class SettingsWindowTests
             new AvaloniaApplicationThemeController(),
             ApplicationSettings.Default,
             loadWarning: null,
-            updateService: updateService);
+            updateService: updateService,
+            isDevelopmentBuild: false);
         settings.OpenCommand.Execute(null);
         settings.SelectedSection = SettingsSection.About;
         var window = new SettingsWindow { DataContext = settings };
