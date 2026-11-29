@@ -3100,7 +3100,7 @@ public sealed class CatalogSetupViewModel : INotifyPropertyChanged
             MoveOptionValueUpCommand, MoveOptionValueDownCommand, ToggleColorFavoriteCommand,
             StartAddVariantCommand, StartBulkVariantsCommand, CreateVariantCommand, StartAddPlaceholderCommand,
             CreatePlaceholderCommand, SetDefaultPlaceholderCommand, StartAddTemplateCommand, CreateTemplateCommand,
-            DuplicateTemplateCommand, ArchiveTemplateCommand, ConfirmMockupTemplateArchiveCommand, CancelMockupTemplateArchiveCommand,
+            EditTemplateCommand, DuplicateTemplateCommand, ArchiveTemplateCommand, ConfirmMockupTemplateArchiveCommand, CancelMockupTemplateArchiveCommand,
             GenerateCoveragePlanCommand, SelectCoverageRequirementCommand, AddCoverageRequirementImageCommand, AssignExistingCoverageImageCommand,
             AddTemplateColorCommand, PreviewBulkVariantsCommand, ConfirmBulkVariantsCommand,
             OpenEnlargedPlacementEditorCommand,
