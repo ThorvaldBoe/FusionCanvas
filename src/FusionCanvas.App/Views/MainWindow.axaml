@@ -72,19 +72,22 @@
                 AutomationProperties.Name="Update available"
                 AutomationProperties.AutomationId="Updates.Available"
                 Classes="utilityRailButton">
-          <PathIcon Data="M11,2 H13 V11.17 L15.59,8.59 L17,10 L12,15 L7,10 L8.41,8.59 L11,11.17 Z M4,14 H6 V18 H18 V14 H20 V20 H4 Z"
+          <PathIcon Data="M19,9 H15 V3 H9 V9 H5 L12,16 Z M5,18 H19 V20 H5 Z"
                     Width="18" Height="18"
                     Foreground="{DynamicResource StrongTextBrush}" />
         </Button>
         <Button x:Name="SettingsRailButton"
                 Grid.Row="3"
-                Content="⚙"
                 ToolTip.Tip="Settings"
                 Command="{Binding Settings.OpenCommand}"
                 Click="OnSettingsRailClick"
                 Classes="utilityRailButton"
                 AutomationProperties.Name="Settings"
-                AutomationProperties.AutomationId="Settings.Open" />
+                AutomationProperties.AutomationId="Settings.Open">
+          <PathIcon Data="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94s-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61l-1.92-3.32c-0.12-0.22-0.37-0.3-0.6-0.22l-2.39,0.96c-0.5-0.38-1.03-0.69-1.62-0.93l-0.36-2.54C14.35,2.18,14.15,2,13.91,2h-3.84c-0.24,0-0.44,0.18-0.48,0.42l-0.36,2.54c-0.59,0.24-1.13,0.56-1.62,0.93l-2.39-0.96c-0.22-0.08-0.48,0-0.6,0.22L2.7,8.47c-0.12,0.21-0.07,0.47,0.12,0.61l2.02,1.58c-0.04,0.3-0.07,0.62-0.07,0.94s0.02,0.64,0.07,0.94l-2.02,1.58c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.3,0.6,0.22l2.39-0.96c0.49,0.38,1.03,0.69,1.62,0.93l0.36,2.54c0.04,0.24,0.24,0.42,0.48,0.42h3.84c0.24,0,0.44-0.18,0.48-0.42l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.93l2.39,0.96c0.22,0.08,0.48,0,0.6-0.22l1.92-3.32c0.12-0.21,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.5c-1.93,0-3.5-1.57-3.5-3.5s1.57-3.5,3.5-3.5s3.5,1.57,3.5,3.5S13.93,15.5,12,15.5z"
+                    Width="18" Height="18"
+                    Foreground="{DynamicResource StrongTextBrush}" />
+        </Button>
       </Grid>
     </Border>
     <Border Grid.Column="1"
