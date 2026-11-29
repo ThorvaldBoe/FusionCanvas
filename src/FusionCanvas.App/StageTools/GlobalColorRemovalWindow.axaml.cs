@@ -1,14 +1,38 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 
 namespace FusionCanvas.App.StageTools;
 
 public partial class GlobalColorRemovalWindow : Window
 {
+    private bool _allowClose;
+    private bool _discardPromptOpen;
+
     public GlobalColorRemovalWindow()
     {
         InitializeComponent();
+        AdjustmentSurface.DraftBoundsChanged += (_, args) =>
+        {
+            if (DataContext is GlobalColorRemovalViewModel viewModel)
+                viewModel.UpdateArtworkAdjustmentBounds(args.Bounds);
+        };
+        AdjustmentSurface.ColorPickRequested += async (_, args) =>
+        {
+            if (DataContext is GlobalColorRemovalViewModel viewModel)
+                await viewModel.PickColorAtAsync(args.X, args.Y);
+        };
+        Opened += (_, _) => Dispatcher.UIThread.Post(() => AdjustmentSurface.Focus(), DispatcherPriority.Input);
+        Closing += OnClosing;
+        KeyDown += (_, args) =>
+        {
+            if (args.Key == Key.Escape)
+            {
+                Close();
+                args.Handled = true;
+            }
+        };
     }
 
     private async void OnUseHexColorClick(object? sender, RoutedEventArgs e)
@@ -17,6 +41,12 @@ public partial class GlobalColorRemovalWindow : Window
         {
             await viewModel.UseHexColorAsync();
         }
+    }
+
+    private void OnSelectDisplayColorClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is GlobalColorRemovalViewModel viewModel && sender is Button { Tag: string hex })
+            viewModel.SelectListingPreviewColor(hex);
     }
 
     private async void OnApplyClick(object? sender, RoutedEventArgs e)
@@ -29,6 +59,7 @@ public partial class GlobalColorRemovalWindow : Window
         var result = await viewModel.ApplyAsync();
         if (result.Succeeded)
         {
+            _allowClose = true;
             Close();
         }
     }
@@ -40,27 +71,42 @@ public partial class GlobalColorRemovalWindow : Window
             viewModel.Cancel();
         }
 
+        _allowClose = true;
         Close();
     }
 
-    private async void OnPreviewPointerPressed(object? sender, PointerPressedEventArgs e)
+    private async void OnClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (DataContext is not GlobalColorRemovalViewModel viewModel
-            || viewModel.IsReadOnly
-            || viewModel.IsBusy
-            || PreviewImage.Source is not Avalonia.Media.Imaging.Bitmap bitmap)
+        if (_allowClose || DataContext is not GlobalColorRemovalViewModel viewModel)
+            return;
+
+        if (viewModel.IsBusy)
         {
+            _allowClose = true;
             return;
         }
 
-        var point = e.GetPosition(PreviewImage);
-        if (!TryGetImagePixel(point, PreviewImage.Bounds.Width, PreviewImage.Bounds.Height, bitmap.PixelSize.Width, bitmap.PixelSize.Height, out var x, out var y))
-        {
+        if (!viewModel.IsDirty)
             return;
-        }
 
-        PreviewImage.Focus();
-        await viewModel.PickColorAtAsync(x, y);
+        e.Cancel = true;
+        if (_discardPromptOpen)
+            return;
+
+        _discardPromptOpen = true;
+        var confirmation = new ArtworkAdjustmentDiscardWindow();
+        var discard = await confirmation.ShowDialog<bool>(this);
+        _discardPromptOpen = false;
+        if (discard)
+        {
+            viewModel.Cancel();
+            _allowClose = true;
+            Close();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(() => AdjustmentSurface.Focus(), DispatcherPriority.Input);
+        }
     }
 
     protected override void OnClosed(EventArgs e)
@@ -73,34 +119,4 @@ public partial class GlobalColorRemovalWindow : Window
         base.OnClosed(e);
     }
 
-    private static bool TryGetImagePixel(
-        Avalonia.Point point,
-        double controlWidth,
-        double controlHeight,
-        int imageWidth,
-        int imageHeight,
-        out int x,
-        out int y)
-    {
-        x = 0;
-        y = 0;
-        if (controlWidth <= 0 || controlHeight <= 0 || imageWidth <= 0 || imageHeight <= 0)
-        {
-            return false;
-        }
-
-        var scale = Math.Min(controlWidth / imageWidth, controlHeight / imageHeight);
-        var renderedWidth = imageWidth * scale;
-        var renderedHeight = imageHeight * scale;
-        var offsetX = (controlWidth - renderedWidth) / 2;
-        var offsetY = (controlHeight - renderedHeight) / 2;
-        if (point.X < offsetX || point.X >= offsetX + renderedWidth || point.Y < offsetY || point.Y >= offsetY + renderedHeight)
-        {
-            return false;
-        }
-
-        x = Math.Clamp((int)((point.X - offsetX) / scale), 0, imageWidth - 1);
-        y = Math.Clamp((int)((point.Y - offsetY) / scale), 0, imageHeight - 1);
-        return true;
-    }
 }

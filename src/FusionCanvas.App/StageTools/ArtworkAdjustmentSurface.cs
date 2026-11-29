@@ -15,9 +15,10 @@ public sealed class ArtworkAdjustmentSurface : Control
     public static readonly StyledProperty<ArtworkPixelRectangle?> SourceBoundsProperty = AvaloniaProperty.Register<ArtworkAdjustmentSurface, ArtworkPixelRectangle?>(nameof(SourceBounds));
     public static readonly StyledProperty<ArtworkPixelRectangle?> DraftBoundsProperty = AvaloniaProperty.Register<ArtworkAdjustmentSurface, ArtworkPixelRectangle?>(nameof(DraftBounds));
     public static readonly StyledProperty<bool> IsAdjustmentModeProperty = AvaloniaProperty.Register<ArtworkAdjustmentSurface, bool>(nameof(IsAdjustmentMode));
+    public static readonly StyledProperty<bool> IsEditableProperty = AvaloniaProperty.Register<ArtworkAdjustmentSurface, bool>(nameof(IsEditable), true);
 
     private const double HandleRadius = 7;
-    private static readonly Pen ArtworkPen = new(Brushes.Red, 2);
+    private static readonly Pen ArtworkPen = new(Brushes.DodgerBlue, 2);
     private static readonly Pen HandlePen = new(Brushes.White, 1.5);
 
     private PointerOperation _pointerOperation;
@@ -34,15 +35,18 @@ public sealed class ArtworkAdjustmentSurface : Control
 
     public event EventHandler<ArtworkPixelRectangleEventArgs>? DraftBoundsChanged;
 
+    public event EventHandler<ArtworkPixelPointEventArgs>? ColorPickRequested;
+
     public Bitmap? Source { get => GetValue(SourceProperty); set => SetValue(SourceProperty, value); }
     public ArtworkPixelRectangle? SourceBounds { get => GetValue(SourceBoundsProperty); set => SetValue(SourceBoundsProperty, value); }
     public ArtworkPixelRectangle? DraftBounds { get => GetValue(DraftBoundsProperty); set => SetValue(DraftBoundsProperty, value); }
     public bool IsAdjustmentMode { get => GetValue(IsAdjustmentModeProperty); set => SetValue(IsAdjustmentModeProperty, value); }
+    public bool IsEditable { get => GetValue(IsEditableProperty); set => SetValue(IsEditableProperty, value); }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == SourceProperty || change.Property == SourceBoundsProperty || change.Property == DraftBoundsProperty || change.Property == IsAdjustmentModeProperty)
+        if (change.Property == SourceProperty || change.Property == SourceBoundsProperty || change.Property == DraftBoundsProperty || change.Property == IsAdjustmentModeProperty || change.Property == IsEditableProperty)
             InvalidateVisual();
         if (change.Property == IsAdjustmentModeProperty)
         {
@@ -56,33 +60,50 @@ public sealed class ArtworkAdjustmentSurface : Control
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        if (!IsAdjustmentMode || Source is null || SourceBounds is not ArtworkPixelRectangle sourceBounds || DraftBounds is not ArtworkPixelRectangle draftBounds
-            || Source.PixelSize.Width <= 0 || Source.PixelSize.Height <= 0)
+        if (Source is null || Source.PixelSize.Width <= 0 || Source.PixelSize.Height <= 0)
             return;
 
         var imageRect = GetImageRect();
         using (context.PushClip(imageRect))
         {
+            var canvas = new ArtworkPixelRectangle(0, 0, Source.PixelSize.Width, Source.PixelSize.Height);
+            if (!IsAdjustmentMode || SourceBounds is not ArtworkPixelRectangle sourceBounds || DraftBounds is not ArtworkPixelRectangle draftBounds)
+            {
+                context.DrawImage(Source, new Rect(canvas.X, canvas.Y, canvas.Width, canvas.Height), PixelRectToView(canvas, imageRect));
+                return;
+            }
+
             var sourceRect = new Rect(sourceBounds.X, sourceBounds.Y, sourceBounds.Width, sourceBounds.Height);
             var targetRect = PixelRectToView(draftBounds, imageRect);
             context.DrawImage(Source, sourceRect, targetRect);
             context.DrawRectangle(null, ArtworkPen, targetRect);
-            var handleCenter = new Point(targetRect.Right, targetRect.Bottom);
-            context.DrawEllipse(Brushes.Red, HandlePen, handleCenter, HandleRadius, HandleRadius);
-            if (_keyboardResizeMode)
-                context.DrawEllipse(null, new Pen(Brushes.Yellow, 2), handleCenter, HandleRadius + 3, HandleRadius + 3);
+            if (IsEditable)
+            {
+                var handleCenter = new Point(targetRect.Right, targetRect.Bottom);
+                context.DrawEllipse(Brushes.DodgerBlue, HandlePen, handleCenter, HandleRadius, HandleRadius);
+                if (_keyboardResizeMode)
+                    context.DrawEllipse(null, new Pen(Brushes.Yellow, 2), handleCenter, HandleRadius + 3, HandleRadius + 3);
+            }
         }
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (!IsAdjustmentMode || DraftBounds is not ArtworkPixelRectangle bounds || SourceBounds is null
+        if (!IsEditable || !IsAdjustmentMode || DraftBounds is not ArtworkPixelRectangle bounds || SourceBounds is null
             || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             return;
 
         var pixelPoint = ToPixelPoint(e.GetPosition(this));
         if (pixelPoint is null) return;
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            if (pixelPoint.Value.X >= 0 && pixelPoint.Value.Y >= 0 && Source is not null
+                && pixelPoint.Value.X < Source.PixelSize.Width && pixelPoint.Value.Y < Source.PixelSize.Height)
+                ColorPickRequested?.Invoke(this, new ArtworkPixelPointEventArgs((int)pixelPoint.Value.X, (int)pixelPoint.Value.Y));
+            e.Handled = true;
+            return;
+        }
         var hitRadius = HandleRadius / GetImageScale();
         var handleX = bounds.X + bounds.Width;
         var handleY = bounds.Y + bounds.Height;
@@ -129,7 +150,7 @@ public sealed class ArtworkAdjustmentSurface : Control
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (!IsAdjustmentMode || DraftBounds is not ArtworkPixelRectangle bounds)
+        if (!IsEditable || !IsAdjustmentMode || DraftBounds is not ArtworkPixelRectangle bounds)
             return;
 
         if (e.Key == Key.Space)

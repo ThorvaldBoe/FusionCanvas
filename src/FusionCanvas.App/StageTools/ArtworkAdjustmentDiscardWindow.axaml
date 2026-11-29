@@ -1,14 +1,14 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="FusionCanvas.App.StageTools.ArtworkAdjustmentDiscardWindow"
-        Title="Discard artwork adjustment?"
+        Title="Discard edits?"
         Width="430"
         Height="180"
         CanResize="False"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource ElevatedSurfaceBrush}">
   <Grid Margin="{DynamicResource Token.Layout.Margin.Uniform.Wide}" RowDefinitions="*,Auto" RowSpacing="{DynamicResource Token.Spacing.Gap.SectionPlus}">
-    <TextBlock Text="Discard the unapplied artwork adjustment? The managed image has not changed."
+    <TextBlock Text="Discard unapplied image edits? The managed image has not changed."
                TextWrapping="Wrap"
                VerticalAlignment="Center" />
     <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Token.Spacing.ControlGap}">
@@ -16,11 +16,11 @@
               Content="Keep editing"
               Click="OnKeepEditing"
               Classes="storeSecondary"
-              AutomationProperties.Name="Keep editing artwork" />
+              AutomationProperties.Name="Keep editing" />
       <Button Content="Discard"
               Click="OnDiscard"
               Classes="storeAction"
-              AutomationProperties.Name="Discard artwork adjustment" />
+              AutomationProperties.Name="Discard image edits" />
     </StackPanel>
   </Grid>
 </Window>

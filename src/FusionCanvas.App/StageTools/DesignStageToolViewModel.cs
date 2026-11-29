@@ -85,6 +85,7 @@ public sealed class DesignStageToolViewModel : INotifyPropertyChanged, IDisposab
     private bool _isDisposed;
     private OfferingReadinessSummary? _offeringReadiness;
     private readonly IGlobalColorRemovalService? _globalColorRemovalService;
+    private IReadOnlyList<DesignPreviewColorOption> _listingPreviewColors = [];
 
     public DesignStageToolViewModel(
         IDesignStageService designStageService,
@@ -405,7 +406,8 @@ public sealed class DesignStageToolViewModel : INotifyPropertyChanged, IDisposab
             _itemId,
             assetId,
             sourceName,
-            IsReadOnly);
+            IsReadOnly,
+            _listingPreviewColors);
         var source = await editor.LoadAsync(cancellationToken).ConfigureAwait(true);
         if (!source.Succeeded)
         {
@@ -1646,6 +1648,7 @@ public sealed class DesignStageToolViewModel : INotifyPropertyChanged, IDisposab
             _artworkPrompt = state.ArtworkPromptOverride ?? state.DefaultArtworkPrompt ?? string.Empty;
             _artworkAdjustmentPrompt = state.ArtworkAdjustmentPrompt ?? string.Empty;
             _artworkContrast = state.ArtworkContrast;
+            _listingPreviewColors = state.ListingPreviewColors;
             OnPropertyChanged(nameof(ArtworkPrompt));
             OnPropertyChanged(nameof(ArtworkAdjustmentPrompt));
             OnPropertyChanged(nameof(ArtworkContrast));

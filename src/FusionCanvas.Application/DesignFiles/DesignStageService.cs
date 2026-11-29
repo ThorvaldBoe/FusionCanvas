@@ -1447,6 +1447,7 @@ public sealed class DesignStageService : IDesignStageService
             selectedColors,
             rows,
             supportingImages);
+        state = state with { ListingPreviewColors = BuildListingPreviewColors(snapshot, itemId, configOfferingId) };
 
         var normalizedOfferings = snapshot.BlueprintOfferings
             .Where(offering => offering.StoreId == item.StoreId
@@ -1671,6 +1672,71 @@ public sealed class DesignStageService : IDesignStageService
                     && review.Target.Role == "design.asset")
             })
             .ToArray();
+    }
+
+    private static IReadOnlyList<DesignPreviewColorOption> BuildListingPreviewColors(
+        WorkspaceSnapshot snapshot,
+        Guid itemId,
+        Guid? offeringId)
+    {
+        var item = snapshot.Items.SingleOrDefault(value => value.Id == itemId);
+        if (item is null
+            || offeringId is not Guid activeOfferingId
+            || !snapshot.BlueprintOfferings.Any(offering => offering.Id == activeOfferingId
+                && offering.StoreId == item.StoreId
+                && !offering.IsArchived
+                && snapshot.Blueprints.Any(blueprint => blueprint.Id == offering.BlueprintId
+                    && blueprint.StoreId == item.StoreId
+                    && !blueprint.IsArchived)))
+            return [];
+
+        var colorOptionIds = snapshot.OfferingOptions
+            .Where(option => option.OfferingId == activeOfferingId && option.OptionKind == OptionKind.Color && !option.IsArchived)
+            .Select(option => option.Id)
+            .ToHashSet();
+        var optionValues = snapshot.OfferingOptionValues
+            .Where(value => value.OfferingId == activeOfferingId && colorOptionIds.Contains(value.OptionId) && !value.IsArchived)
+            .ToDictionary(value => value.Id);
+
+        return snapshot.ListingColorSelections
+            .Where(selection => selection.ItemId == itemId && selection.ColorOptionValueId is not null)
+            .OrderBy(selection => selection.SortOrder)
+            .Select(selection => selection.ColorOptionValueId!.Value)
+            .Distinct()
+            .Select(optionValueId => optionValues.TryGetValue(optionValueId, out var value)
+                ? new DesignPreviewColorOption(value.Id, value.Value, ReadApproximateHex(value.MetadataJson), snapshot.ListingColorSelections
+                    .Where(selection => selection.ItemId == itemId && selection.ColorOptionValueId == optionValueId)
+                    .Select(selection => selection.SortOrder)
+                    .DefaultIfEmpty(int.MaxValue)
+                    .Min())
+                : null)
+            .Where(value => value is not null)
+            .Select(value => value!)
+            .OrderBy(value => value.SortOrder)
+            .ToArray();
+    }
+
+    private static string? ReadApproximateHex(string metadataJson)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(metadataJson);
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                if (property.Name.Equals("hex", StringComparison.OrdinalIgnoreCase)
+                    && property.Value.ValueKind == JsonValueKind.String
+                    && property.Value.GetString() is { } hex
+                    && hex is { Length: 7 or 4 }
+                    && hex[0] == '#'
+                    && hex[1..].All(Uri.IsHexDigit))
+                    return hex;
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        return null;
     }
 
     private static IReadOnlyList<Guid> PlaceholderIdsForOffering(WorkspaceSnapshot snapshot, Guid offeringId) =>
