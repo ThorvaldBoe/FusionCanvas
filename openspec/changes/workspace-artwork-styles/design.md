@@ -104,7 +104,8 @@ None. The endpoint capacity behavior, deletion fallback, built-in General behavi
 6. **Avalonia user flows**
    - Add the style selector and Add new action to `StageTools/DesignStageToolViewModel` and the artwork section in `Views/MainWindow.axaml`; bind capability explanations and preserve Item/editor focus during the management round trip.
    - Add a focused style-management view/view model and launcher from `Settings`/`Workspace` management. Follow master-detail, workspace inset, compact command, save/discard, and destructive confirmation guidance. Use injected file-picker and image-preview boundaries.
-   - Add framework-free view-model tests and Avalonia headless tests for selection, Add new return-and-select, saved re-entry, General/custom prompt transitions, disabled capacity/missing-file states, validation, draft discard, deletion impact confirmation, and focus/selection after deletion.
+   - In the Reference images area, expose Paste image and handle Ctrl+V when the list is focused. Read a clipboard bitmap through the window's Avalonia clipboard, stage it as a temporary PNG source path for the existing save/import flow, append it to the draft, and clean temporary files on successful save or window close. An empty/non-image clipboard reports a recoverable message without changing the draft.
+   - Add framework-free view-model tests and Avalonia headless tests for selection, Add new return-and-select, saved re-entry, General/custom prompt transitions, disabled capacity/missing-file states, clipboard image append and empty clipboard, validation, draft discard, deletion impact confirmation, and focus/selection after deletion.
 
 7. **Criterion verification and regression**
    - Map every scenario in the four delta specs to its focused Domain/Application/Integration/headless test in `verification.md`.

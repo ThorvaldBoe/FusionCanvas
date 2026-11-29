@@ -43,6 +43,7 @@ public sealed class ArtworkStyleManagementViewModel : INotifyPropertyChanged
     public RelayCommand SaveCommand { get; }
     public RelayCommand DeleteCommand { get; }
     public Func<Task<IReadOnlyList<string>>>? PickImagesAsync { get; set; }
+    public Func<Task<string?>>? PasteImageSourceAsync { get; set; }
     public Func<ArtworkStyle, int, Task<bool>>? ConfirmDeleteAsync { get; set; }
     public Func<Task<bool>>? ConfirmDiscardDraftAsync { get; set; }
     public bool HasUnsavedDraft => GetDraftSignature() != _draftBaseline;
@@ -79,7 +80,32 @@ public sealed class ArtworkStyleManagementViewModel : INotifyPropertyChanged
         if (PickImagesAsync is null) return;
         var paths = await PickImagesAsync();
         foreach (var path in paths) _images.Add(new ArtworkStyleImageSelection(SourcePath: path));
+        Error = null;
         SetReferenceLabels();
+    }
+
+    public async Task<bool> PasteImageAsync()
+    {
+        if (PasteImageSourceAsync is null) return false;
+        try
+        {
+            var path = await PasteImageSourceAsync();
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                Error = "The clipboard does not contain an image to paste.";
+                return false;
+            }
+
+            _images.Add(new ArtworkStyleImageSelection(SourcePath: path));
+            Error = null;
+            SetReferenceLabels();
+            return true;
+        }
+        catch (Exception exception)
+        {
+            Error = $"The clipboard image could not be added. {exception.Message}";
+            return false;
+        }
     }
 
     public void RemoveImage(string? selectedLabel)
