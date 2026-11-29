@@ -2654,6 +2654,11 @@ public sealed class CatalogSetupViewModel : INotifyPropertyChanged
     {
         if (e.PropertyName == nameof(SelectableCatalogRecord.IsSelected))
         {
+            if (sender is OptionValueChoiceViewModel choice && TemplateColorChoices.Contains(choice))
+            {
+                RefreshFilteredTemplateColorChoices();
+            }
+
             ResetBulkPreview();
             NotifyMockupTemplateDraftChanged();
             NotifyDesignAreaDraftChanged();
@@ -2667,7 +2672,10 @@ public sealed class CatalogSetupViewModel : INotifyPropertyChanged
         var filtered = string.IsNullOrEmpty(query)
             ? TemplateColorChoices
             : TemplateColorChoices.Where(value => value.Label.Contains(query, StringComparison.OrdinalIgnoreCase));
-        Replace(FilteredTemplateColorChoices, filtered);
+        var ordered = filtered
+            .OrderByDescending(value => value.IsSelected)
+            .ThenBy(value => value.Label, StringComparer.OrdinalIgnoreCase);
+        Replace(FilteredTemplateColorChoices, ordered);
         OnPropertyChanged(nameof(HasNoMatchingTemplateColors));
     }
 
