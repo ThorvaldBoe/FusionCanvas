@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/dotnet/Nerdbank.GitVersioning/main/src/NerdBank.GitVersioning/version.schema.json",
-  "version": "0.2.0.0-preview.36",
+  "version": "0.2.0.0-preview.37",
   "publicReleaseRefSpec": [
     "^refs/heads/main$",
     "^refs/heads/release-0\\.2\\.0$",
@@ -12,3 +12,4 @@
     }
   }
 }
+
