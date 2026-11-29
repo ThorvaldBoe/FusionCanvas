@@ -1182,7 +1182,8 @@ public sealed class DesignStageToolViewModel : INotifyPropertyChanged, IDisposab
             if (_isDisposed) return;
             if (!result.Succeeded || result.Png is null || result.Inspection is null)
             {
-                if (string.Equals(result.Error, "Artwork adjustment is unavailable.", StringComparison.Ordinal))
+                if (string.Equals(result.Error, "Artwork adjustment is unavailable.", StringComparison.Ordinal)
+                    || string.Equals(result.Error, "Only final Design PNG artwork can be adjusted.", StringComparison.Ordinal))
                 {
                     await using var legacyPreview = await _designStageService.OpenSlotPreviewAsync(rowId, designAreaId, ct).ConfigureAwait(true);
                     using var buffer = new MemoryStream();
@@ -1197,7 +1198,10 @@ public sealed class DesignStageToolViewModel : INotifyPropertyChanged, IDisposab
                     _draftArtworkBounds = null;
                     _isArtworkAdjustmentMode = false;
                     _isArtworkAdjustmentDirty = false;
-                    PreviewStatusMessage = "Artwork adjustment is unavailable for this preview.";
+                    ErrorMessage = null;
+                    PreviewStatusMessage = string.Equals(result.Error, "Only final Design PNG artwork can be adjusted.", StringComparison.Ordinal)
+                        ? "This artwork can be previewed, but adjustment requires final Design PNG artwork."
+                        : "Artwork adjustment is unavailable for this preview.";
                     NotifyArtworkPreviewState();
                     ShowPreviewDialog = true;
                     return;
