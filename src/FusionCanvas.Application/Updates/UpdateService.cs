@@ -10,6 +10,7 @@ public sealed class UpdateService : IUpdateService
     private readonly IUpdateInstallerLauncher _launcher;
     private readonly IUpdateApplicationLifecycle _lifecycle;
     private readonly string _platform;
+    private readonly bool _allowInstallUpdates;
 
     public UpdateService(
         IApplicationVersionProvider versionProvider,
@@ -17,7 +18,8 @@ public sealed class UpdateService : IUpdateService
         IUpdatePackageDownloader downloader,
         IUpdateInstallerLauncher launcher,
         IUpdateApplicationLifecycle lifecycle,
-        string platform)
+        string platform,
+        bool allowInstallUpdates = true)
     {
         _versionProvider = versionProvider ?? throw new ArgumentNullException(nameof(versionProvider));
         _source = source ?? throw new ArgumentNullException(nameof(source));
@@ -25,6 +27,7 @@ public sealed class UpdateService : IUpdateService
         _launcher = launcher ?? throw new ArgumentNullException(nameof(launcher));
         _lifecycle = lifecycle ?? throw new ArgumentNullException(nameof(lifecycle));
         _platform = string.IsNullOrWhiteSpace(platform) ? throw new ArgumentException("Platform is required.", nameof(platform)) : platform;
+        _allowInstallUpdates = allowInstallUpdates;
     }
 
     public async Task<UpdateCheckResult> CheckForUpdateAsync(UpdateTrack track = UpdateTrack.Stable, CancellationToken cancellationToken = default)
@@ -68,7 +71,8 @@ public sealed class UpdateService : IUpdateService
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(manifest);
-        if (!UpdateManifestValidator.IsSupported(manifest, _platform)
+        if (!_allowInstallUpdates
+            || !UpdateManifestValidator.IsSupported(manifest, _platform)
             || !IsNewerThanCurrent(manifest))
         {
             throw new InvalidOperationException("The update manifest is not supported by this application.");
@@ -80,7 +84,8 @@ public sealed class UpdateService : IUpdateService
     public async Task ApplyAsync(VerifiedUpdatePackage package, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(package);
-        if (!UpdateManifestValidator.IsSupported(package.Manifest, _platform)
+        if (!_allowInstallUpdates
+            || !UpdateManifestValidator.IsSupported(package.Manifest, _platform)
             || !IsNewerThanCurrent(package.Manifest)
             || string.IsNullOrWhiteSpace(package.InstallerPath))
         {

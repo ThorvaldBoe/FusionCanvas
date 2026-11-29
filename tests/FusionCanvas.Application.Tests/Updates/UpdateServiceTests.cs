@@ -77,6 +77,31 @@ public sealed class UpdateServiceTests
     }
 
     [Fact]
+    public async Task DownloadAndApply_RejectDeveloperBuildWithoutTouchingInstallerBoundaries()
+    {
+        var downloader = new RecordingDownloader();
+        var launcher = new RecordingLauncher();
+        var lifecycle = new RecordingLifecycle();
+        var manifest = Manifest("0.3.0");
+        var service = new UpdateService(
+            new ConstantVersionProvider("0.2.0"),
+            new ConstantSource(manifest),
+            downloader,
+            launcher,
+            lifecycle,
+            UpdatePlatform.WindowsX64,
+            allowInstallUpdates: false);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.DownloadAsync(manifest));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApplyAsync(
+            new VerifiedUpdatePackage(manifest, "C:\\Temp\\FusionCanvas-Setup.exe")));
+
+        Assert.Equal(0, downloader.DownloadCount);
+        Assert.Null(launcher.InstallerPath);
+        Assert.Empty(lifecycle.Events);
+    }
+
+    [Fact]
     public async Task Apply_RejectsStalePackageWithoutLaunchingInstaller()
     {
         var launcher = new RecordingLauncher();
@@ -181,8 +206,16 @@ public sealed class UpdateServiceTests
 
     private sealed class RecordingDownloader : IUpdatePackageDownloader
     {
+        public int DownloadCount { get; private set; }
+
         public Task<VerifiedUpdatePackage> DownloadAndVerifyAsync(UpdateManifest manifest, IProgress<UpdateDownloadProgress>? progress = null, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new VerifiedUpdatePackage(manifest, "C:\\Temp\\FusionCanvas-Setup.exe"));
+            DownloadAndReturnAsync(manifest);
+
+        private Task<VerifiedUpdatePackage> DownloadAndReturnAsync(UpdateManifest manifest)
+        {
+            DownloadCount++;
+            return Task.FromResult(new VerifiedUpdatePackage(manifest, "C:\\Temp\\FusionCanvas-Setup.exe"));
+        }
     }
 
     private sealed class RecordingLauncher : IUpdateInstallerLauncher

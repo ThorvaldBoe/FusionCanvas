@@ -17,3 +17,5 @@ Uninstalling requires administrator approval. It removes the machine-wide applic
 ## Candidate and stable builds
 
 Merges to `main` and manual installer workflow runs produce retained installer candidate artifacts for testing. Stable releases are published separately through the repository's version-tag release workflow and include the signed installer, checksum, update manifest, and provenance evidence.
+
+Local application builds and candidate installers identify themselves as development builds. They can check release availability, but cannot download or install an update into the registered Windows application directory. The tagged release workflow explicitly enables updater installation in its published application build.

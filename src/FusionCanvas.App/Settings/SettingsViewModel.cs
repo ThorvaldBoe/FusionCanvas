@@ -51,7 +51,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IWindowGeometryS
         ITelemetryService? telemetryService = null,
         ITelemetryWorkspaceContext? telemetryWorkspaceContext = null,
         TermsConsentService? termsConsentService = null,
-        IUpdateService? updateService = null)
+        IUpdateService? updateService = null,
+        bool isDevelopmentBuild = true)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _termsConsentService = termsConsentService ?? new TermsConsentService(_store);
@@ -61,6 +62,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IWindowGeometryS
         Telemetry = new WorkspaceTelemetrySettingsViewModel(telemetryService, telemetryWorkspaceContext, _clipboard);
         _syncContext = SynchronizationContext.Current;
         _currentSettings = initialSettings;
+        IsDevelopmentBuild = isDevelopmentBuild;
         _isDarkMode = initialSettings.DarkMode;
         _errorMessage = loadWarning;
         _themeController.ApplyDarkMode(_isDarkMode);
@@ -71,7 +73,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IWindowGeometryS
             initialSettings.UpdateTrack,
             SaveUpdateTrack,
             Version.ProductVersion,
-            telemetryService);
+            telemetryService,
+            allowInstallUpdates: !IsDevelopmentBuild);
 
         OpenCommand = new RelayCommand(_ => Open());
         Ai = ai ?? CreateOfflineAi(initialSettings.Ai);
@@ -96,6 +99,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IWindowGeometryS
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public event EventHandler? ArtworkStylesManagementRequested;
+
+    public bool IsDevelopmentBuild { get; }
 
     public SettingsSection SelectedSection
     {

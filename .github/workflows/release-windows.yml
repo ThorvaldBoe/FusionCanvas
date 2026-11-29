@@ -57,6 +57,7 @@ jobs:
             --no-restore `
             --nologo `
             --output $publishDirectory `
+            /p:FusionCanvasReleaseBuild=true `
             /p:DebugType=None `
             /p:DebugSymbols=false
 

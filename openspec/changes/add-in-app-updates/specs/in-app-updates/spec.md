@@ -19,6 +19,25 @@ FusionCanvas SHALL check the configured stable Windows update source in the back
 - **AND** the main shell does not claim that an update is available
 - **AND** the About/settings surface exposes a retryable, actionable failure state
 
+### Requirement: Development builds identify themselves and cannot install releases
+FusionCanvas SHALL identify builds that were not explicitly configured for release distribution as development builds, SHALL preserve their repository-derived product version, and SHALL allow release discovery while preventing update download and installer handoff. Only a build explicitly configured by the tagged-release workflow SHALL enable update installation.
+
+#### Scenario: Contributor inspects a local build
+- **WHEN** a contributor opens the About surface in a local or candidate build
+- **THEN** the surface identifies the application as a development build
+- **AND** it continues to show the product version derived from the source commit
+
+#### Scenario: A release is available to a development build
+- **WHEN** update discovery finds a newer compatible release in a development build
+- **THEN** the app may report that release is available for an installed build
+- **AND** download and install actions are unavailable
+- **AND** the update service refuses download or installer handoff requests from that build
+
+#### Scenario: Tagged release build checks for updates
+- **WHEN** the tagged-release workflow builds the distributable application
+- **THEN** it explicitly enables update installation for that build
+- **AND** ordinary local and candidate builds remain development builds by default
+
 ### Requirement: Update controls remain compact and explicit
 The application SHALL keep update discovery out of the permanent workspace footprint until an update exists, SHALL place the visible `Update available` action in the global utility rail above Settings, and SHALL expose a manual check in About/settings.
 

@@ -23,19 +23,22 @@ public sealed class UpdateViewModel : INotifyPropertyChanged, IDisposable
     private readonly Action<UpdateTrack>? _trackChanged;
     private readonly string? _currentVersion;
     private readonly ITelemetryRecorder? _telemetryRecorder;
+    private readonly bool _allowInstallUpdates;
 
     public UpdateViewModel(
         IUpdateService service,
         UpdateTrack selectedTrack = UpdateTrack.Stable,
         Action<UpdateTrack>? trackChanged = null,
         string? currentVersion = null,
-        ITelemetryRecorder? telemetryRecorder = null)
+        ITelemetryRecorder? telemetryRecorder = null,
+        bool allowInstallUpdates = true)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
         _selectedTrack = selectedTrack;
         _trackChanged = trackChanged;
         _currentVersion = currentVersion;
         _telemetryRecorder = telemetryRecorder;
+        _allowInstallUpdates = allowInstallUpdates;
         CheckCommand = new AsyncRelayCommand(() => CheckAsync(manual: true), CanCheck);
         UpdateCommand = new AsyncRelayCommand(DownloadAsync, CanDownload);
         InstallCommand = new AsyncRelayCommand(InstallAsync, CanInstall);
@@ -81,11 +84,11 @@ public sealed class UpdateViewModel : INotifyPropertyChanged, IDisposable
 
     public bool IsDownloadRetryAvailable => Status == UpdatePresentationStatus.Error && _downloadRetryAvailable;
 
-    public bool IsDownloadCommandVisible => IsUpdateAvailable || IsDownloadRetryAvailable;
+    public bool IsDownloadCommandVisible => _allowInstallUpdates && (IsUpdateAvailable || IsDownloadRetryAvailable);
 
     public bool IsDownloading => Status == UpdatePresentationStatus.Downloading;
 
-    public bool IsReadyToInstall => Status == UpdatePresentationStatus.ReadyToInstall;
+    public bool IsReadyToInstall => _allowInstallUpdates && Status == UpdatePresentationStatus.ReadyToInstall;
 
     public bool HasError => Status == UpdatePresentationStatus.Error || !string.IsNullOrWhiteSpace(ErrorMessage);
 
@@ -137,7 +140,9 @@ public sealed class UpdateViewModel : INotifyPropertyChanged, IDisposable
         UpdatePresentationStatus.UpToDate => _selectedTrack == UpdateTrack.Stable && IsInstalledPreview
             ? "No newer Stable release is available; switching tracks will not downgrade FusionCanvas."
             : "FusionCanvas is up to date.",
-        UpdatePresentationStatus.UpdateAvailable => $"Version {_manifest?.ProductVersion} is available.",
+        UpdatePresentationStatus.UpdateAvailable => _allowInstallUpdates
+            ? $"Version {_manifest?.ProductVersion} is available."
+            : $"Version {_manifest?.ProductVersion} is available for installed builds. This development build cannot install updates.",
         UpdatePresentationStatus.Downloading => $"Downloading version {_manifest?.ProductVersion}…",
         UpdatePresentationStatus.ReadyToInstall => ErrorMessage ?? $"Version {_manifest?.ProductVersion} is ready. FusionCanvas will close and restart to install it.",
         UpdatePresentationStatus.Installing => "Preparing the update…",
@@ -188,9 +193,9 @@ public sealed class UpdateViewModel : INotifyPropertyChanged, IDisposable
         and not UpdatePresentationStatus.Downloading
         and not UpdatePresentationStatus.Installing;
 
-    private bool CanDownload() => !_disposed && (Status == UpdatePresentationStatus.UpdateAvailable || IsDownloadRetryAvailable) && _manifest is not null;
+    private bool CanDownload() => _allowInstallUpdates && !_disposed && (Status == UpdatePresentationStatus.UpdateAvailable || IsDownloadRetryAvailable) && _manifest is not null;
 
-    private bool CanInstall() => !_disposed && Status == UpdatePresentationStatus.ReadyToInstall && _package is not null;
+    private bool CanInstall() => _allowInstallUpdates && !_disposed && Status == UpdatePresentationStatus.ReadyToInstall && _package is not null;
 
     private bool CanCancel() => Status is UpdatePresentationStatus.Checking or UpdatePresentationStatus.Downloading;
 
