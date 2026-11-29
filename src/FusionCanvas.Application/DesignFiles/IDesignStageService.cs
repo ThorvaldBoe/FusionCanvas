@@ -37,6 +37,7 @@ public interface IDesignStageService
         string? promptOverride,
         string? adjustmentPrompt,
         ArtworkContrast contrast,
+        bool includeSllCompositionGuidance,
         CancellationToken cancellationToken = default) =>
         Task.FromResult(DesignStageResult.Failure("Artwork prompt preferences are unavailable."));
 

@@ -20,6 +20,7 @@ internal static class ItemMetadataCodec
     public const string ArtworkTargetPreferenceKey = "design.artworkTargetPreference";
     public const string ArtworkTransparentBackgroundKey = "design.transparentBackground";
     public const string ArtworkContrastKey = "design.artworkContrast";
+    public const string ArtworkIncludeSllCompositionGuidanceKey = "design.artworkIncludeSllCompositionGuidance";
     public const string ArtworkPromptOverrideKey = "design.artworkPromptOverride";
     public const string ArtworkAdjustmentPromptKey = "design.artworkAdjustmentPrompt";
     public const string ArtworkStyleIdKey = "design.artworkStyleId";

@@ -18,6 +18,25 @@ namespace FusionCanvas.App.Tests;
 public class DesignStageToolViewModelTests
 {
     [Fact]
+    public async Task IncludeSllCompositionGuidance_DefaultsOffAndPersistsWithoutReplacingCustomPrompt()
+    {
+        var service = new DelayedArtworkPreferenceService(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var viewModel = new DesignStageToolViewModel(service);
+
+        await viewModel.LoadAsync(service.ItemId, canEdit: true, TestContext.Current.CancellationToken);
+
+        Assert.False(viewModel.IncludeSllCompositionGuidance);
+        viewModel.ArtworkPrompt = "My carefully edited prompt";
+        viewModel.IncludeSllCompositionGuidance = true;
+        await viewModel.SaveArtworkPromptAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(viewModel.IncludeSllCompositionGuidance);
+        Assert.True(service.State.IncludeSllCompositionGuidance);
+        Assert.Equal("My carefully edited prompt", viewModel.ArtworkPrompt);
+        Assert.Equal("My carefully edited prompt", service.State.ArtworkPromptOverride);
+    }
+
+    [Fact]
     public async Task LoadAsync_OpaqueOnlyAspectRatioEndpointDisablesTransparencyAndKeepsGenerationAvailable()
     {
         var itemId = Guid.NewGuid();
@@ -499,6 +518,7 @@ public class DesignStageToolViewModelTests
             string? promptOverride,
             string? adjustmentPrompt,
             ArtworkContrast contrast,
+            bool includeSllCompositionGuidance,
             CancellationToken cancellationToken = default)
         {
             Assert.Equal(_itemId, itemId);
@@ -507,7 +527,8 @@ public class DesignStageToolViewModelTests
             {
                 ArtworkPromptOverride = promptOverride,
                 ArtworkAdjustmentPrompt = adjustmentPrompt,
-                ArtworkContrast = contrast
+                ArtworkContrast = contrast,
+                IncludeSllCompositionGuidance = includeSllCompositionGuidance
             };
             return Task.FromResult(DesignStageResult.Success(State));
         }

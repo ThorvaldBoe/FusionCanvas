@@ -934,7 +934,7 @@ public class DesignStageToolHeadlessTests
     }
 
     [AvaloniaFact]
-    public void ArtworkGenerationSection_ExposesTargetAndTransparencyControls()
+    public async Task ArtworkGenerationSection_ExposesTargetAndTransparencyControls()
     {
         var vm = CreateConfiguredDesignViewModel();
         NavigateToDesign(vm);
@@ -964,6 +964,8 @@ public class DesignStageToolHeadlessTests
 
         var contrast = window.GetVisualDescendants().OfType<ComboBox>()
             .SingleOrDefault(combo => AutomationProperties.GetName(combo) == "Artwork contrast");
+        var includeSll = window.GetVisualDescendants().OfType<CheckBox>()
+            .SingleOrDefault(checkBox => AutomationProperties.GetName(checkBox) == "Include SLL composition guidance");
         var prompt = window.GetVisualDescendants().OfType<TextBox>()
             .SingleOrDefault(textBox => AutomationProperties.GetName(textBox) == "Image generation prompt");
         var adjustmentPrompt = window.GetVisualDescendants().OfType<TextBox>()
@@ -975,6 +977,10 @@ public class DesignStageToolHeadlessTests
 
         Assert.NotNull(contrast);
         Assert.Equal(2, contrast!.ItemCount);
+        Assert.NotNull(includeSll);
+        Assert.Equal("Design.IncludeSllCompositionGuidance", AutomationProperties.GetAutomationId(includeSll));
+        Assert.False(includeSll!.IsChecked ?? true);
+        Assert.True(includeSll.IsEnabled);
         Assert.NotNull(prompt);
         Assert.NotNull(adjustmentPrompt);
         Assert.NotNull(resetPrompt);
@@ -982,8 +988,14 @@ public class DesignStageToolHeadlessTests
         Assert.False(adjustArtwork!.IsEnabled);
 
         contrast.SelectedValue = ArtworkContrast.LightOnDark;
+        includeSll.IsChecked = true;
         window.UpdateLayout();
         Assert.Equal(ArtworkContrast.LightOnDark, vm.DesignTool.ArtworkContrast);
+        Assert.True(vm.DesignTool.IncludeSllCompositionGuidance);
+
+        await vm.DesignTool.LoadAsync(SampleWorkspace.DesignNodeId, canEdit: false, TestContext.Current.CancellationToken);
+        window.UpdateLayout();
+        Assert.False(includeSll.IsEnabled);
     }
 
     [AvaloniaFact]

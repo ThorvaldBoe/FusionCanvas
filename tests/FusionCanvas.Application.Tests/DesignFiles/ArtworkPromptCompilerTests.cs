@@ -32,9 +32,11 @@ public sealed class ArtworkPromptCompilerTests
         Assert.Contains("Humor style: deadpan", prompt, StringComparison.Ordinal);
         Assert.Contains("Constraints: printable art only", prompt, StringComparison.Ordinal);
         Assert.Contains("Brand direction: playful retro typography", prompt, StringComparison.Ordinal);
-        Assert.Contains("ARTWORK CONTRAST: Use light foreground artwork", prompt, StringComparison.Ordinal);
+        Assert.Contains("ARTWORK CONTRAST — DARK PRODUCT", prompt, StringComparison.Ordinal);
+        Assert.Contains("Set all text in light colors with no outline", prompt, StringComparison.Ordinal);
+        Assert.Contains("clear, thick light outline", prompt, StringComparison.Ordinal);
         Assert.Contains("Keep the background transparent or empty", prompt, StringComparison.Ordinal);
-        Assert.Contains("Side-by-side text above the bike", prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("Side-by-side text above the bike", prompt, StringComparison.Ordinal);
         Assert.DoesNotContain("Assumptions", prompt, StringComparison.Ordinal);
         Assert.DoesNotContain("dark unisex tee", prompt, StringComparison.OrdinalIgnoreCase);
     }
@@ -63,9 +65,12 @@ public sealed class ArtworkPromptCompilerTests
     {
         var fixture = CreateFixture(ArtworkContrast.DarkOnLight, staleSll: true);
 
-        var prompt = ArtworkPromptCompiler.BuildDefault(fixture.Snapshot, fixture.Item, fixture.Area.Id, ArtworkContrast.DarkOnLight);
+        var prompt = ArtworkPromptCompiler.BuildDefault(fixture.Snapshot, fixture.Item, fixture.Area.Id,
+            ArtworkContrast.DarkOnLight, includeSllCompositionGuidance: true);
 
-        Assert.Contains("ARTWORK CONTRAST: Use dark foreground artwork", prompt!, StringComparison.Ordinal);
+        Assert.Contains("ARTWORK CONTRAST — LIGHT PRODUCT", prompt!, StringComparison.Ordinal);
+        Assert.Contains("Set all text in dark colors with no outline", prompt!, StringComparison.Ordinal);
+        Assert.Contains("clear, thick dark outline", prompt!, StringComparison.Ordinal);
         Assert.DoesNotContain("Side-by-side text above the bike", prompt!, StringComparison.Ordinal);
     }
 
@@ -74,12 +79,38 @@ public sealed class ArtworkPromptCompilerTests
     {
         var fixture = CreateFixture(ArtworkContrast.DarkOnLight, staleSll: false, malformedSll: true);
 
-        var prompt = ArtworkPromptCompiler.BuildDefault(fixture.Snapshot, fixture.Item, fixture.Area.Id, ArtworkContrast.DarkOnLight);
+        var prompt = ArtworkPromptCompiler.BuildDefault(fixture.Snapshot, fixture.Item, fixture.Area.Id,
+            ArtworkContrast.DarkOnLight, includeSllCompositionGuidance: true);
 
         Assert.DoesNotContain("Composition guidance from the current SLL", prompt!, StringComparison.Ordinal);
     }
 
-    private static Fixture CreateFixture(ArtworkContrast contrast, bool staleSll, bool malformedSll = false)
+    [Fact]
+    public void BuildDefault_OmitsPhraseInvalidSllComposition()
+    {
+        var fixture = CreateFixture(ArtworkContrast.DarkOnLight, staleSll: false, invalidPhrase: true);
+
+        var prompt = ArtworkPromptCompiler.BuildDefault(fixture.Snapshot, fixture.Item, fixture.Area.Id,
+            ArtworkContrast.DarkOnLight, includeSllCompositionGuidance: true);
+
+        Assert.DoesNotContain("Composition guidance from the current SLL", prompt!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BuildDefault_IncludesOnlyConciseSllProseWhenEnabled()
+    {
+        var fixture = CreateFixture(ArtworkContrast.DarkOnLight, staleSll: false);
+
+        var prompt = ArtworkPromptCompiler.BuildDefault(fixture.Snapshot, fixture.Item, fixture.Area.Id,
+            ArtworkContrast.DarkOnLight, includeSllCompositionGuidance: true);
+
+        Assert.Contains("Composition guidance from the current SLL", prompt!, StringComparison.Ordinal);
+        Assert.Contains("Text above bike", prompt!, StringComparison.Ordinal);
+        Assert.Contains("Side-by-side text above the bike", prompt!, StringComparison.Ordinal);
+        Assert.DoesNotContain("TEXT\n  BIKE", prompt!, StringComparison.Ordinal);
+    }
+
+    private static Fixture CreateFixture(ArtworkContrast contrast, bool staleSll, bool malformedSll = false, bool invalidPhrase = false)
     {
         var now = DateTimeOffset.UtcNow;
         var store = new Store(Guid.NewGuid(), "Two Wheels", "Commuter humor", false, now, now,
@@ -95,7 +126,7 @@ public sealed class ArtworkPromptCompilerTests
             [ItemMetadataCodec.SllKey] = malformedSll ? "{broken" : JsonSerializer.Serialize(new SllDocument(
                 ["Assumption: dark unisex tee"],
                 new SllCommunication("commuter", "dad-joke fan", null, "two wheels"),
-                new SllTriangle("Bike pun", "Two-tired for work", "City bike", "Side-by-side text above the bike", null),
+                new SllTriangle("Bike pun", invalidPhrase ? "Different phrase" : "Two-tired for work", "City bike", "Side-by-side text above the bike", null),
                 "TEXT\n  BIKE", new SllNotes("Text above bike", "Condensed", "Vintage", "Black and cream", "Light distress", "Center chest", "DTG"),
                 new SllValidation("top-down", null, null, null))),
             [ItemMetadataCodec.SllSourceFingerprintKey] = staleSll ? "stale" : ItemMetadataCodec.ComputeSllSourceFingerprint(

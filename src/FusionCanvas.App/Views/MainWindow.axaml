@@ -2069,6 +2069,15 @@
                                       DisplayMemberBinding="{Binding Label}"
                                       IsEnabled="{Binding !DesignTool.IsReadOnly}"
                                       AutomationProperties.Name="Artwork contrast" />
+                            <CheckBox Content="Include SLL composition guidance"
+                                      IsChecked="{Binding DesignTool.IncludeSllCompositionGuidance, Mode=TwoWay}"
+                                      IsEnabled="{Binding !DesignTool.IsReadOnly}"
+                                      AutomationProperties.Name="Include SLL composition guidance"
+                                      AutomationProperties.AutomationId="Design.IncludeSllCompositionGuidance" />
+                            <TextBlock Text="Adds a concise layout summary from the current SLL. The ASCII sketch is not included."
+                                       TextWrapping="Wrap"
+                                       FontSize="{DynamicResource Token.Typography.Label}"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" />
                             <TextBox Text="{Binding DesignTool.ArtworkPrompt, Mode=TwoWay}"
                                      AcceptsReturn="True"
                                      TextWrapping="Wrap"

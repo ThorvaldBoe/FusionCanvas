@@ -83,6 +83,8 @@ public class DesignStageServiceTests
         var repository = new InMemoryWorkspaceRepository(SeedWithProduct());
         var service = New(repository);
         var (itemId, offeringId) = await AddItemAndConfig(service, repository);
+        var defaultState = await service.LoadDesignStageStateAsync(itemId, TestContext.Current.CancellationToken);
+        Assert.False(defaultState.IncludeSllCompositionGuidance);
         var areaId = repository.Snapshot.DesignAreas.Single().Id;
         var item = repository.Snapshot.Items.Single(value => value.Id == itemId);
         repository.Snapshot = repository.Snapshot with
@@ -93,12 +95,15 @@ public class DesignStageServiceTests
         await service.SaveArtworkPreferencesAsync(itemId, areaId, false, TestContext.Current.CancellationToken);
 
         var saved = await service.SaveArtworkPromptPreferencesAsync(itemId, "Edited generation prompt", "Make the type vintage.",
-            FusionCanvas.Application.AI.ArtworkContrast.LightOnDark, TestContext.Current.CancellationToken);
+            FusionCanvas.Application.AI.ArtworkContrast.LightOnDark, true, TestContext.Current.CancellationToken);
 
         Assert.True(saved.Succeeded);
         Assert.Equal("Edited generation prompt", saved.State!.ArtworkPromptOverride);
         Assert.Equal("Make the type vintage.", saved.State.ArtworkAdjustmentPrompt);
         Assert.Equal(FusionCanvas.Application.AI.ArtworkContrast.LightOnDark, saved.State.ArtworkContrast);
+        Assert.True(saved.State.IncludeSllCompositionGuidance);
+        Assert.Equal("True", ItemMetadataCodec.ParseMetadata(
+            repository.Snapshot.Items.Single(value => value.Id == itemId).MetadataJson)[ItemMetadataCodec.ArtworkIncludeSllCompositionGuidanceKey]);
 
         var currentItem = repository.Snapshot.Items.Single(value => value.Id == itemId);
         var metadata = ItemMetadataCodec.ParseMetadata(currentItem.MetadataJson);
@@ -109,15 +114,17 @@ public class DesignStageServiceTests
         };
 
         var reset = await service.SaveArtworkPromptPreferencesAsync(itemId, null, "Make the type vintage.",
-            FusionCanvas.Application.AI.ArtworkContrast.LightOnDark, TestContext.Current.CancellationToken);
+            FusionCanvas.Application.AI.ArtworkContrast.LightOnDark, true, TestContext.Current.CancellationToken);
         var reloaded = await service.LoadDesignStageStateAsync(itemId, TestContext.Current.CancellationToken);
 
         Assert.True(reset.Succeeded);
         Assert.Null(reset.State!.ArtworkPromptOverride);
         Assert.Contains("updated idea", reset.State.DefaultArtworkPrompt!, StringComparison.Ordinal);
-        Assert.Contains("ARTWORK CONTRAST: Use light foreground artwork", reloaded.DefaultArtworkPrompt!, StringComparison.Ordinal);
+        Assert.Contains("ARTWORK CONTRAST — DARK PRODUCT", reloaded.DefaultArtworkPrompt!, StringComparison.Ordinal);
         Assert.Equal("Make the type vintage.", reloaded.ArtworkAdjustmentPrompt);
         Assert.Equal(FusionCanvas.Application.AI.ArtworkContrast.LightOnDark, reloaded.ArtworkContrast);
+        Assert.True(reloaded.IncludeSllCompositionGuidance);
+        Assert.False(reloaded.PersistedTransparentBackground);
     }
 
     [Fact]
