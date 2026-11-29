@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
@@ -74,6 +75,25 @@ public sealed class GlobalColorRemovalTests
     }
 
     [AvaloniaFact]
+    public async Task ViewModel_TypingHexColorAutomaticallyPreviewsAndAppliesRemoval()
+    {
+        var service = new StubGlobalColorRemovalService();
+        using var viewModel = new GlobalColorRemovalViewModel(service, Guid.NewGuid(), Guid.NewGuid(), "design.png");
+        await viewModel.LoadAsync(TestContext.Current.CancellationToken);
+
+        viewModel.PickedColorHex = "#000000";
+        await TestSupport.HeadlessUiWait.UntilAsync(() => viewModel.HasPreview, "typed hex color preview is ready");
+
+        Assert.True(viewModel.CanApply);
+        Assert.Equal(1, service.PreviewCalls);
+        var result = await viewModel.ApplyAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(result.Succeeded);
+        Assert.NotNull(service.LastParameters);
+        Assert.Equal(new GlobalColorRemovalColor(0, 0, 0), service.LastParameters!.Color);
+    }
+
+    [AvaloniaFact]
     public async Task ViewModel_AppliesPlacementOnlyWithoutRequiringColorSelection()
     {
         var service = new StubGlobalColorRemovalService();
@@ -121,6 +141,7 @@ public sealed class GlobalColorRemovalTests
             var slider = Assert.Single(window.GetVisualDescendants().OfType<Slider>());
             slider.Value = 20;
             Assert.Equal(20, viewModel.TolerancePercent);
+            await TestSupport.HeadlessUiWait.UntilAsync(() => viewModel.HasPreview && !viewModel.IsBusy, "tolerance preview is ready before apply");
 
             var apply = Assert.Single(window.GetVisualDescendants().OfType<Button>(), button => Equals(button.Content, "Apply"));
             apply.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -135,7 +156,38 @@ public sealed class GlobalColorRemovalTests
     }
 
     [AvaloniaFact]
-    public async Task Window_RoutedPointerMovesBoundsAndCtrlClickSelectsColor()
+    public async Task Window_TypingHexIntoColorFieldPreviewsAndRemovesColor()
+    {
+        var service = new StubGlobalColorRemovalService();
+        using var viewModel = new GlobalColorRemovalViewModel(service, Guid.NewGuid(), Guid.NewGuid(), "design.png");
+        await viewModel.LoadAsync(TestContext.Current.CancellationToken);
+        var window = new GlobalColorRemovalWindow { DataContext = viewModel };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            var hexInput = Assert.Single(window.GetVisualDescendants().OfType<TextBox>(),
+                textBox => AutomationProperties.GetName(textBox) == "Selected color hex value");
+            hexInput.Text = "#000000";
+
+            await TestSupport.HeadlessUiWait.UntilAsync(() => viewModel.HasPreview && !viewModel.IsBusy, "typed color preview is ready");
+            Assert.True(viewModel.CanApply);
+
+            var apply = Assert.Single(window.GetVisualDescendants().OfType<Button>(), button => Equals(button.Content, "Apply"));
+            apply.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await TestSupport.HeadlessUiWait.UntilAsync(() => !window.IsVisible, "edited image saves after typed hex selection");
+
+            Assert.Equal(1, service.ApplyCalls);
+            Assert.NotNull(service.LastParameters);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Window_PlainClickPicksColorAndDraggingMovesBounds()
     {
         var service = new StubGlobalColorRemovalService();
         using var viewModel = new GlobalColorRemovalViewModel(service, Guid.NewGuid(), Guid.NewGuid(), "design.png");
@@ -150,13 +202,20 @@ public sealed class GlobalColorRemovalTests
             Assert.NotNull(center);
 
             HeadlessWindowExtensions.MouseDown(window, center!.Value, MouseButton.Left, RawInputModifiers.None);
-            HeadlessWindowExtensions.MouseMove(window, new Avalonia.Point(center.Value.X + 20, center.Value.Y), RawInputModifiers.None);
-            HeadlessWindowExtensions.MouseUp(window, new Avalonia.Point(center.Value.X + 20, center.Value.Y), MouseButton.Left, RawInputModifiers.None);
+            HeadlessWindowExtensions.MouseUp(window, center.Value, MouseButton.Left, RawInputModifiers.None);
+
+            await TestSupport.HeadlessUiWait.UntilAsync(() => service.SampleCalls == 1, "plain click samples image color");
+            await TestSupport.HeadlessUiWait.UntilAsync(() => viewModel.HasPreview, "sampled color preview is ready");
+            await TestSupport.HeadlessUiWait.UntilAsync(() => !viewModel.IsBusy, "sampled color preview finishes");
+            Assert.True(viewModel.HasPickedColor);
+
+            var movedFrom = surface.TranslatePoint(new Avalonia.Point(surface.Bounds.Width / 2, surface.Bounds.Height / 2), window);
+            Assert.NotNull(movedFrom);
+            HeadlessWindowExtensions.MouseDown(window, movedFrom!.Value, MouseButton.Left, RawInputModifiers.None);
+            HeadlessWindowExtensions.MouseMove(window, new Avalonia.Point(movedFrom.Value.X + 20, movedFrom.Value.Y), RawInputModifiers.None);
+            HeadlessWindowExtensions.MouseUp(window, new Avalonia.Point(movedFrom.Value.X + 20, movedFrom.Value.Y), MouseButton.Left, RawInputModifiers.None);
 
             Assert.True(viewModel.IsPlacementDirty);
-            HeadlessWindowExtensions.MouseDown(window, center.Value, MouseButton.Left, RawInputModifiers.Control);
-            HeadlessWindowExtensions.MouseUp(window, center.Value, MouseButton.Left, RawInputModifiers.Control);
-            Assert.True(viewModel.HasPickedColor);
             Assert.True(viewModel.CanApply);
 
             var cancel = Assert.Single(window.GetVisualDescendants().OfType<Button>(), button => Equals(button.Content, "Cancel"));
@@ -213,6 +272,7 @@ public sealed class GlobalColorRemovalTests
     private sealed class StubGlobalColorRemovalService : IGlobalColorRemovalService
     {
         public int PreviewCalls { get; private set; }
+        public int SampleCalls { get; private set; }
         public int ApplyCalls { get; private set; }
         public double LastTolerance { get; private set; }
         public GlobalColorRemovalParameters? LastParameters { get; private set; }
@@ -231,7 +291,13 @@ public sealed class GlobalColorRemovalTests
             Task.FromResult(ArtworkInspectionResult.Success(assetId, "design.png", PngBytes(), new ArtworkImageInspection(1, 1, new ArtworkPixelRectangle(0, 0, 1, 1))));
 
         public Task<GlobalColorRemovalSampleResult> SampleColorAsync(Guid itemId, Guid assetId, int x, int y, CancellationToken cancellationToken = default) =>
-            Task.FromResult(GlobalColorRemovalSampleResult.Success(new GlobalColorRemovalColor(0, 0, 0)));
+            SampleColorCore();
+
+        private Task<GlobalColorRemovalSampleResult> SampleColorCore()
+        {
+            SampleCalls++;
+            return Task.FromResult(GlobalColorRemovalSampleResult.Success(new GlobalColorRemovalColor(0, 0, 0)));
+        }
 
         public Task<GlobalColorRemovalPreviewResult> PreviewAsync(Guid itemId, Guid assetId, GlobalColorRemovalParameters parameters, CancellationToken cancellationToken = default)
         {
