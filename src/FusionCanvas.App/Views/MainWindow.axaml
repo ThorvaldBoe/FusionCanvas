@@ -2664,6 +2664,12 @@
                       Command="{Binding MoveStageForwardCommand}"
                       Classes="stageMove" />
             </Grid>
+            <TextBlock Text="{Binding StageMovementUnavailableReason}"
+                       IsVisible="{Binding StageMovementUnavailableReason}"
+                       Margin="{DynamicResource Token.Layout.Margin.Sides.Left_None.Top_Compact.Right_None.Bottom_None}"
+                       FontSize="{DynamicResource Token.Typography.Caption}"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       TextWrapping="Wrap" />
           </StackPanel>
           </ScrollViewer>
 

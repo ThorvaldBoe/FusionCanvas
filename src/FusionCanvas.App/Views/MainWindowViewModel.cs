@@ -457,6 +457,20 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable, I
         && ItemWorkflowPolicy.CanPerformOperation(item, ItemOperationKind.StageMovement).IsAllowed
         && item.Stage != WorkflowStage.Idea;
 
+    public string? StageMovementUnavailableReason
+    {
+        get
+        {
+            if (ActiveItem is not { } item)
+            {
+                return null;
+            }
+
+            var decision = ItemWorkflowPolicy.CanPerformOperation(item, ItemOperationKind.StageMovement);
+            return decision.IsAllowed ? null : decision.Reason;
+        }
+    }
+
     public string? StageMoveForwardLabel => ActiveItem is { } item && item.Stage < WorkflowStage.Listing
         ? $"Move to {WorkflowStages.GetDisplayName(item.Stage + 1)} \u25B8"
         : null;
@@ -801,6 +815,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable, I
         OnPropertyChanged(nameof(HasActiveItem));
         OnPropertyChanged(nameof(CanMoveStageForward));
         OnPropertyChanged(nameof(CanMoveStageBack));
+        OnPropertyChanged(nameof(StageMovementUnavailableReason));
         OnPropertyChanged(nameof(StageMoveForwardLabel));
         OnPropertyChanged(nameof(StageMoveBackLabel));
         OnPropertyChanged(nameof(ActiveItemStatus));

@@ -883,6 +883,39 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
+    public async Task PublishedItem_ExplainsStageMovementRequiresPause()
+    {
+        var snapshot = SampleWorkspace.Create();
+        var listing = snapshot.Items.Single(item => item.Id == SampleWorkspace.ListingNodeId);
+        snapshot = snapshot with
+        {
+            Items = snapshot.Items.Select(item => item.Id == listing.Id
+                ? item with { Status = ItemStatus.Published }
+                : item).ToArray()
+        };
+        var viewModel = MainWindowViewModelFactory.CreateFromSnapshot(snapshot, new InMemoryWorkspaceRepository(snapshot));
+        viewModel.OpenFromNavigation(viewModel.NavigationContexts.Single(context => context.Context.Id == listing.Id));
+
+        Assert.False(viewModel.CanMoveStageBack);
+        Assert.Equal("Pause the published item before moving stages.", viewModel.StageMovementUnavailableReason);
+
+        viewModel.SetItemStatusCommand.Execute(ItemStatus.Paused);
+        viewModel.ConfirmStatusChangeCommand.Execute(null);
+        await GetCommandTasks(viewModel).WaitForTasksAsync()
+            .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.True(viewModel.CanMoveStageBack);
+        Assert.Null(viewModel.StageMovementUnavailableReason);
+
+        viewModel.MoveStageBackCommand.Execute(null);
+        await GetCommandTasks(viewModel).WaitForTasksAsync()
+            .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal(WorkflowStage.Design, viewModel.DocumentWindow.ActiveContext?.WorkflowStage);
+        await viewModel.DisposeAsync();
+    }
+
+    [Fact]
     public async Task RefreshAfterImport_RefreshesOpenPrintifyListingMapping()
     {
         var snapshot = SampleWorkspace.Create();
