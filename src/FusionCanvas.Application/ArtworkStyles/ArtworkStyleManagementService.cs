@@ -195,7 +195,11 @@ public sealed class ArtworkStyleManagementService : IArtworkStyleManagementServi
             style => (IReadOnlyList<ArtworkStyleReferenceState>)snapshot.ArtworkStyleReferences
                 .Where(value => value.StyleId == style.Id)
                 .OrderBy(value => value.SortOrder)
-                .Select(value => new ArtworkStyleReferenceState(value, SafeExists(value.WorkspaceRelativePath)))
+                .Select(value =>
+                {
+                    var managedFilePath = SafeResolvePath(value.WorkspaceRelativePath);
+                    return new ArtworkStyleReferenceState(value, managedFilePath is not null, managedFilePath);
+                })
                 .ToArray());
         var counts = snapshot.Items
             .Select(item => Guid.TryParse(ItemMetadataCodec.ParseMetadata(item.MetadataJson).GetValueOrDefault(ItemMetadataCodec.ArtworkStyleIdKey), out var id) ? id : Guid.Empty)
@@ -215,6 +219,18 @@ public sealed class ArtworkStyleManagementService : IArtworkStyleManagementServi
     {
         try { return _fileStore.Exists(path); }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or IOException) { return false; }
+    }
+
+    private string? SafeResolvePath(string path)
+    {
+        try
+        {
+            return SafeExists(path) ? _fileStore.ResolvePath(path) : null;
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private void DeleteUnreferenced(WorkspaceSnapshot snapshot, IEnumerable<string> paths)

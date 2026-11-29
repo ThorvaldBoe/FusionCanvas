@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using FusionCanvas.App.ArtworkStyles;
 using FusionCanvas.App.Tests.TestSupport;
@@ -35,7 +36,7 @@ public sealed class ArtworkStyleManagementWindowHeadlessTests
             viewModel.PasteImageSourceAsync = () => Task.FromResult<string?>(Path.Combine(Path.GetTempPath(), "screenshot.png"));
             paste.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await HeadlessUiWait.UntilAsync(() => references.Items.Count == 1, "clipboard image appended");
-            Assert.Equal("screenshot.png", references.Items[0]);
+            Assert.Equal("screenshot.png", Assert.IsType<ArtworkStyleReferenceViewModel>(references.Items[0]).Name);
             Assert.True(viewModel.HasUnsavedDraft);
 
             viewModel.PasteImageSourceAsync = () => Task.FromResult<string?>(Path.Combine(Path.GetTempPath(), "second-screenshot.png"));
@@ -58,6 +59,68 @@ public sealed class ArtworkStyleManagementWindowHeadlessTests
         finally
         {
             window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ReferenceThumbnailOpensResizableFitPreviewAndMissingImageIsIdentified()
+    {
+        var workspaceId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var style = new ArtworkStyle(Guid.NewGuid(), workspaceId, "Screenprint", "Reduced palette", now, now);
+        var pngPath = Path.Combine(Path.GetTempPath(), $"style-preview-{Guid.NewGuid():N}.png");
+        File.WriteAllBytes(pngPath, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"));
+        var available = new ArtworkStyleReference(Guid.NewGuid(), style.Id, "style-references/screen.png", "image/png", 0, now);
+        var missing = new ArtworkStyleReference(Guid.NewGuid(), style.Id, "style-references/missing.png", "image/png", 1, now);
+        var service = new StaticArtworkStyleManagementService(new ArtworkStyleManagementState(
+            workspaceId,
+            [style],
+            new Dictionary<Guid, IReadOnlyList<ArtworkStyleReferenceState>>
+            {
+                [style.Id] =
+                [
+                    new ArtworkStyleReferenceState(available, true, pngPath),
+                    new ArtworkStyleReferenceState(missing, false)
+                ]
+            }));
+        var window = new ArtworkStyleManagementWindow(service, workspaceId);
+
+        try
+        {
+            window.Show();
+            var viewModel = Assert.IsType<ArtworkStyleManagementViewModel>(window.DataContext);
+            await HeadlessUiWait.UntilAsync(() => viewModel.Styles.Count == 1, "style loaded");
+            var stylesList = window.GetVisualDescendants().OfType<ListBox>()
+                .Single(control => AutomationProperties.GetName(control) == "Artwork styles");
+            stylesList.SelectedItem = style;
+            await HeadlessUiWait.UntilAsync(() => viewModel.References.Count == 2, "style references loaded");
+
+            Assert.IsType<Bitmap>(viewModel.References[0].Thumbnail);
+            Assert.False(viewModel.References[1].CanPreview);
+            Assert.Contains("preview unavailable", viewModel.References[1].AvailabilityLabel);
+
+            var previewButton = window.GetVisualDescendants().OfType<Button>()
+                .Single(button => AutomationProperties.GetName(button) == "Preview reference image: screen.png");
+            previewButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await HeadlessUiWait.UntilAsync(
+                () => window.OwnedWindows.OfType<ArtworkStyleImagePreviewWindow>().Any(),
+                "reference image preview opened");
+
+            var preview = window.OwnedWindows.OfType<ArtworkStyleImagePreviewWindow>().Single();
+            var image = preview.GetVisualDescendants().OfType<Image>().Single();
+            Assert.True(preview.CanResize);
+            Assert.Equal(Avalonia.Media.Stretch.Uniform, image.Stretch);
+            preview.Width = 520;
+            preview.Height = 400;
+            Assert.Equal(520d, preview.Width);
+            Assert.Equal(400d, preview.Height);
+            Assert.Equal(Avalonia.Media.Stretch.Uniform, image.Stretch);
+            preview.Close();
+        }
+        finally
+        {
+            window.Close();
+            File.Delete(pngPath);
         }
     }
 

@@ -45,6 +45,14 @@ FusionCanvas SHALL import style reference images into managed workspace storage,
 - **WHEN** the clipboard does not contain an image
 - **THEN** FusionCanvas leaves the draft unchanged and explains that no image is available to paste
 
+#### Scenario: User previews a style reference image
+- **WHEN** a style reference image is available
+- **THEN** the Reference images list shows it as a small thumbnail beside its filename
+- **AND** activating the thumbnail opens a separate adjustable preview window
+- **AND** the preview scales to the window's available image area while preserving the full image and its aspect ratio
+- **WHEN** the reference file is missing or cannot be decoded
+- **THEN** the list identifies that its preview is unavailable and does not show a broken image
+
 #### Scenario: User removes or replaces a style reference
 - **WHEN** the user saves a style after removing or replacing a reference image
 - **THEN** the saved style uses only its newly saved ordered references

@@ -11,6 +11,7 @@ Implementation and verification are complete for persistence, application, gener
 | artwork-style-management | User changes style selection with an unsaved draft | Avalonia headless test exercises rendered selection/close prompt and Keep editing draft/focus preservation. | Covered — ArtworkStyleManagementWindowHeadlessTests verifies canceling a dirty style switch keeps the draft and selection. |
 | artwork-style-management | User imports a style reference | Integration managed-file test verifies copy into workspace-relative storage and independence from source path. | Covered — service import test and staged file cleanup test. |
 | artwork-style-management | User pastes a screenshot as a style reference | Avalonia headless test invokes the rendered Paste image action and Ctrl+V shortcut with a deterministic clipboard-image boundary, asserts ordered draft append, and verifies empty clipboard leaves the draft unchanged with guidance. | Covered — ArtworkStyleManagementWindowHeadlessTests.PasteImageButtonAddsClipboardPngToDraftAndReportsEmptyClipboard. |
+| artwork-style-management | User previews a style reference image | Avalonia headless test asserts the reference renders as a thumbnail, clicking opens a resizable preview with a uniform image view, and missing/undecodable paths show unavailable-preview text. | Covered — ArtworkStyleManagementWindowHeadlessTests.ReferenceThumbnailOpensResizableFitPreviewAndMissingImageIsIdentified. |
 | artwork-style-management | User removes or replaces a style reference | Application/Integration test verifies saved ordered association, delayed cleanup, and shared-file retention. | Covered — service update/deletion tests verify replacement cleanup and a shared Asset keeps the file. |
 | artwork-style-management | A style reference file is missing | Application/file-store test verifies unavailable state and traversal-safe resolution rejection. | Covered — ArtworkStyleManagementServiceTests.LoadAsync_FiltersStylesByWorkspaceAndReportsUnavailableReferences verifies workspace isolation and unavailable references; generation tests block unusable references. |
 | artwork-style-management | User opens management from Workspace settings | Avalonia headless journey activates settings control and asserts the active workspace scope. | Covered — SettingsWindowTests verifies active workspace settings surface exposes Manage artwork styles. |
@@ -38,6 +39,8 @@ Required completion gates: focused affected tests, `dotnet test .\\FusionCanvas.
 
 ## Executed evidence
 
+- Image preview addition: `dotnet test .\FusionCanvas.sln -m:1 --no-restore -v:quiet` — passed (exit code 0), including thumbnail, resizable preview, and unavailable-image headless coverage.
+- Image preview addition: `openspec validate workspace-artwork-styles --strict` — valid; `git diff --check` — clean.
 - Clipboard paste addition: `dotnet test .\FusionCanvas.sln -m:1 --no-restore -v:quiet` — passed (exit code 0), including the new Avalonia headless Paste image and Ctrl+V coverage.
 - Clipboard paste addition: `openspec validate workspace-artwork-styles --strict` — valid; `git diff --check` — clean.
 - Full solution: `dotnet test .\FusionCanvas.sln --no-restore -m:1 -v:quiet` — passed, 2,580 tests total (Domain 294, Application 733, Integration 470, App 1,054, UI Description 29; zero failures).

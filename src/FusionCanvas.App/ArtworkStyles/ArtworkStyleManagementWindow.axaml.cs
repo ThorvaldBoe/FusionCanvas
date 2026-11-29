@@ -33,6 +33,7 @@ public partial class ArtworkStyleManagementWindow : Window
             if (_closeAfterSave) Close(_viewModel.SavedStyleId);
         };
         Closed += (_, _) => CleanupClipboardImageFiles();
+        Closed += (_, _) => _viewModel.Dispose();
         DataContext = _viewModel;
         Opened += async (_, _) => await _viewModel.LoadAsync();
         var allowClose = false;
@@ -116,6 +117,29 @@ public partial class ArtworkStyleManagementWindow : Window
 
     private async void OnAddImages(object? sender, RoutedEventArgs e) => await _viewModel.AddImagesAsync();
     private async void OnPasteImage(object? sender, RoutedEventArgs e) => await _viewModel.PasteImageAsync();
+    private async void OnPreviewReference(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: ArtworkStyleReferenceViewModel reference } || !reference.CanPreview || reference.ImagePath is null)
+            return;
+
+        ReferencesList.SelectedItem = reference;
+        Bitmap? image = null;
+        try
+        {
+            image = new Bitmap(reference.ImagePath);
+            var preview = new ArtworkStyleImagePreviewWindow(image);
+            image = null;
+            await preview.ShowDialog(this);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidOperationException)
+        {
+            _viewModel.ReportPreviewError($"The reference image preview could not be opened. {exception.Message}");
+        }
+        finally
+        {
+            image?.Dispose();
+        }
+    }
     private async void OnReferencesKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key != Key.V || (e.KeyModifiers & KeyModifiers.Control) == 0) return;
