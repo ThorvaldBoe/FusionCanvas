@@ -18,6 +18,7 @@ using FusionCanvas.App.Items;
 using FusionCanvas.App.Items.Import;
 using FusionCanvas.App.Navigation;
 using FusionCanvas.App.Settings;
+using FusionCanvas.App.Versioning;
 using FusionCanvas.App.StageTools;
 using FusionCanvas.App.Stores;
 using FusionCanvas.App.Workspace;
@@ -1327,6 +1328,39 @@ public partial class MainWindow : Window
             viewModel.WorkspaceTree.SelectNodeCommand.Execute(node);
             viewModel.WorkspaceTree.ManageAssetsCommand.Execute(null);
         }
+    }
+
+    private async void OnUpdateRailClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        var settings = viewModel.Settings;
+        var updates = settings.Updates;
+
+        if (!updates.CanInstallUpdates || BuildIdentity.IsDevelopmentBuild)
+        {
+            settings.OpenCommand.Execute(null);
+            settings.SelectedSection = SettingsSection.About;
+            return;
+        }
+
+        if (!updates.IsUpdateAvailable || string.IsNullOrWhiteSpace(updates.AvailableVersion))
+        {
+            return;
+        }
+
+        var confirmation = new UpdateInstallConfirmationWindow(updates.AvailableVersion);
+        if (!await confirmation.ShowDialog<bool>(this))
+        {
+            return;
+        }
+
+        settings.OpenCommand.Execute(null);
+        settings.SelectedSection = SettingsSection.About;
+        await updates.DownloadAndInstallAsync();
     }
 
     private async void OnContextExport(object? sender, RoutedEventArgs e)

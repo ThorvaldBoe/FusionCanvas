@@ -9,6 +9,7 @@ FusionCanvas can now produce a versioned Windows NSIS installer, but users have 
 - Show a compact `Update available` action in the main shell only when a newer release is available.
 - Let the user explicitly download, verify, launch, and apply the NSIS installer, then close FusionCanvas safely so the installer can replace locked files.
 - Add a discoverable manual update check and actionable loading, unavailable, error, cancellation, and success states in the About/settings surface.
+- Make the utility-rail action a complete, confirmed download-and-install flow for installed release builds, and route development-build users to the update explanation in About.
 - Identify development builds in About and allow them to check release availability without downloading or installing machine-wide updates; enable installation only in explicitly configured tagged-release builds.
 - Keep user data outside the installer-owned directory and preserve it through the update flow.
 - Do not add silent updates, automatic installation, delta patches, a background updater service, rollback orchestration, or non-Windows package update support in this module.

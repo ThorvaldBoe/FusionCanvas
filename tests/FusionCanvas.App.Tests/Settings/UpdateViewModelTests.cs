@@ -51,6 +51,24 @@ public sealed class UpdateViewModelTests
     }
 
     [Fact]
+    public async Task DownloadAndInstallAsync_DownloadsVerifiedPackageThenAppliesIt()
+    {
+        var service = new FakeUpdateService
+        {
+            CheckResult = new UpdateCheckResult(UpdateCheckStatus.UpdateAvailable, Manifest("0.3.0")),
+            Package = new VerifiedUpdatePackage(Manifest("0.3.0"), "C:\\Temp\\setup.exe")
+        };
+        var vm = new UpdateViewModel(service);
+        await ExecuteAsync(vm.CheckCommand);
+
+        await vm.DownloadAndInstallAsync();
+
+        Assert.Single(service.Downloads);
+        Assert.Equal(1, service.ApplyCount);
+        Assert.Equal(UpdatePresentationStatus.Installing, vm.Status);
+    }
+
+    [Fact]
     public async Task ChangingTrackClearsTheOldCandidateAndRechecksThatTrack()
     {
         var service = new FakeUpdateService { CheckResult = new UpdateCheckResult(UpdateCheckStatus.UpdateAvailable, Manifest("0.3.0")) };
@@ -270,6 +288,7 @@ public sealed class UpdateViewModelTests
         public TaskCompletionSource<bool> DownloadStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public List<UpdateTrack> CheckTracks { get; } = [];
         public List<UpdateManifest> Downloads { get; } = [];
+        public int ApplyCount { get; private set; }
         public UpdateTrack LastTrack => CheckTracks.LastOrDefault();
 
         public Task<UpdateCheckResult> CheckForUpdateAsync(UpdateTrack track = UpdateTrack.Stable, CancellationToken cancellationToken = default)
@@ -293,8 +312,11 @@ public sealed class UpdateViewModelTests
             return Package ?? throw new InvalidOperationException();
         }
 
-        public Task ApplyAsync(VerifiedUpdatePackage package, CancellationToken cancellationToken = default) =>
-            ApplyException is null ? Task.CompletedTask : Task.FromException(ApplyException);
+        public Task ApplyAsync(VerifiedUpdatePackage package, CancellationToken cancellationToken = default)
+        {
+            ApplyCount++;
+            return ApplyException is null ? Task.CompletedTask : Task.FromException(ApplyException);
+        }
     }
 
     private sealed class RecordingTelemetryRecorder : ITelemetryRecorder

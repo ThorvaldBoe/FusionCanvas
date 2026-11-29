@@ -82,6 +82,8 @@ public sealed class UpdateViewModel : INotifyPropertyChanged, IDisposable
 
     public bool IsUpdateAvailable => Status == UpdatePresentationStatus.UpdateAvailable;
 
+    public bool CanInstallUpdates => _allowInstallUpdates && !_disposed;
+
     public bool IsDownloadRetryAvailable => Status == UpdatePresentationStatus.Error && _downloadRetryAvailable;
 
     public bool IsDownloadCommandVisible => _allowInstallUpdates && (IsUpdateAvailable || IsDownloadRetryAvailable);
@@ -172,6 +174,24 @@ public sealed class UpdateViewModel : INotifyPropertyChanged, IDisposable
 
         _backgroundCheckStarted = true;
         _ = CheckAsync(manual: false);
+    }
+
+    public async Task DownloadAndInstallAsync()
+    {
+        if (!CanInstallUpdates)
+        {
+            return;
+        }
+
+        if ((Status is UpdatePresentationStatus.UpdateAvailable or UpdatePresentationStatus.Error) && _manifest is not null)
+        {
+            await DownloadAsync().ConfigureAwait(true);
+        }
+
+        if (Status == UpdatePresentationStatus.ReadyToInstall)
+        {
+            await InstallAsync().ConfigureAwait(true);
+        }
     }
 
     public void Dispose()

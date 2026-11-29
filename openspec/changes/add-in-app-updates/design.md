@@ -57,7 +57,7 @@ The download adapter writes to an isolated temporary update directory, enforces 
 
 ### Keep the update affordance progressive in the global utility rail
 
-The main shell keeps its normal layout unchanged when no update exists. When available, a compact button labeled `Update available` appears in the global utility rail immediately above Settings. The About/settings surface owns manual checking, detailed status, retry, cancellation, and the final install confirmation state. The button is an application-wide action; workspace selection and management remain in the workspace navigation pane.
+The main shell keeps its normal layout unchanged when no update exists. When available, a compact button labeled `Update available` appears in the global utility rail immediately above Settings. The About/settings surface owns manual checking, detailed status, retry, and download progress. Activating the rail action in an installed release build first asks whether to download and install the identified version. Cancel leaves the application open without downloading; confirmation opens About/settings to expose progress and recoverable errors, then applies the installer after verified download. Development builds route the action to About/settings, where the existing read-only limitation is explained. The button is an application-wide action; workspace selection and management remain in the workspace navigation pane.
 
 ### Explicit release workflow, no automatic public release on main
 
@@ -93,7 +93,8 @@ None for this module. Code signing, rollback, non-Windows packages, and alternat
 5. Add a build identity in the App layer, expose the development label in About, and pass installer capability into update presentation and orchestration.
 6. Enforce capability at both the view-model and application service boundaries; retain update discovery in development builds without permitting download or apply.
 7. Add framework-free view-model tests and Avalonia headless tests for visibility, loading, available, error, cancellation, ready-to-install, and explicit install states, including development and release build behavior. No new Appium journey is warranted: the native installer handoff is already covered by the Windows installer smoke harness, while the updater’s lower-layer process-launch seam is deterministic.
-8. Add the tag-triggered release workflow and manifest generation, document the stable release/update channel, run strict OpenSpec validation, and execute the full deterministic solution baseline.
+8. Add an update confirmation window and utility-rail event flow. For release builds, confirm before downloading, show progress/errors in About, and apply after verified download; for development builds, open About without attempting an installer action. Add view-model and headless coverage for the new route.
+9. Add the tag-triggered release workflow and manifest generation, document the stable release/update channel, run strict OpenSpec validation, and execute the full deterministic solution baseline.
 
 ## Acceptance-to-Verification Plan
 
@@ -107,3 +108,4 @@ None for this module. Code signing, rollback, non-Windows packages, and alternat
 | HTTPS, bounded download, SHA-256 verification | Integration handler tests for success, mismatch, cancellation, oversized, malformed, and network failure paths |
 | Explicit handoff and settings flush | Application/Integration orchestration tests with fake launcher and shutdown coordinator |
 | Existing NSIS data-preservation contract | Reference to the completed Windows installer smoke evidence; no duplicate installer implementation |
+| Rail confirmation, cancel, and confirmed download/apply; development-build route | Update view-model tests and Avalonia headless confirmation/surface coverage |

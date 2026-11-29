@@ -68,7 +68,8 @@ Fresh installations use `%ProgramFiles%\FusionCanvas`. Existing machine-wide ins
 2. Review application and integration storage paths used at runtime to confirm writable files remain under user data locations rather than the install directory. Do not relocate data or change application behavior as part of this installer change.
 3. Update `tools/installer/Test-FusionCanvasInstaller.ps1` to verify fresh default path, selected alternate path, HKLM registration, selected shared shortcuts, elevation cancellation/failure behavior where automatable, upgrade of both machine-wide and legacy HKCU installs, no duplicate installation, running-process protection, elevated uninstall, and user-data preservation.
 4. Update installer documentation and CI workflow permissions only as needed. Preserve the deterministic test gate, versioning, checksum, provenance, candidate artifact retention, and no-release boundary.
-5. Run installer-specific checks and `openspec validate build-nsis-windows-installer --strict`; run `dotnet test .\FusionCanvas.sln -m:1` and record any environment limitation. Exercise the interactive setup once on Windows to confirm the elevation prompt and Program Files destination, as supplemental evidence.
+5. Configure the NSIS finish page with an optional, initially selected launch checkbox targeting the installed executable. Keep silent install runs unaffected because they do not present the finish page.
+6. Run installer-specific checks and `openspec validate build-nsis-windows-installer --strict`; run `dotnet test .\FusionCanvas.sln -m:1` and record any environment limitation. Exercise the interactive setup once on Windows to confirm the elevation prompt, Program Files destination, and finish-page launch option, as supplemental evidence.
 
 ## Acceptance-to-Verification Mapping
 
@@ -84,6 +85,7 @@ Fresh installations use `%ProgramFiles%\FusionCanvas`. Existing machine-wide ins
 | User data ownership | Sentinel checks under LocalAppData before/after install, upgrade, and uninstall |
 | Runtime writable paths | Source inspection of path providers plus focused check that launch does not create mutable files under Program Files |
 | Candidate boundary | Workflow inspection confirms artifact-only publishing and no release/update manifest |
+| Finish-page launch option | NSIS finish-page configuration plus supplemental interactive Windows check |
 
 ## Decisions Not to Reopen During Implementation
 

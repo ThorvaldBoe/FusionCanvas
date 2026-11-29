@@ -67,8 +67,8 @@
         <Button x:Name="UpdateRailButton"
                 Grid.Row="2"
                 IsVisible="{Binding Settings.Updates.IsUpdateActionVisible}"
-                Command="{Binding Settings.Updates.UpdateCommand}"
-                ToolTip.Tip="Download the available FusionCanvas update"
+                Click="OnUpdateRailClick"
+                ToolTip.Tip="Review and install the available FusionCanvas update"
                 AutomationProperties.Name="Update available"
                 AutomationProperties.AutomationId="Updates.Available"
                 Classes="utilityRailButton">

@@ -112,3 +112,14 @@ The installer workflow SHALL publish a retained candidate artifact and SHALL not
 - **WHEN** the installer workflow succeeds
 - **THEN** the setup program is available as a workflow artifact
 - **AND** no GitHub Release or update manifest is created by this capability
+
+### Requirement: Setup offers to launch FusionCanvas after installation
+The interactive setup program SHALL provide an optional finish-page action to launch FusionCanvas after a successful installation or update, SHALL select that action by default, and SHALL honor the user's choice.
+
+#### Scenario: User keeps the launch option selected
+- **WHEN** installation or update completes successfully and the user selects Finish with the launch option selected
+- **THEN** setup starts the installed FusionCanvas application
+
+#### Scenario: User clears the launch option
+- **WHEN** installation or update completes successfully and the user clears the launch option before selecting Finish
+- **THEN** setup completes without starting FusionCanvas
