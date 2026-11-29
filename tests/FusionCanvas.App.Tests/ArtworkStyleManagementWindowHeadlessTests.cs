@@ -1,6 +1,8 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using FusionCanvas.App.ArtworkStyles;
 using FusionCanvas.App.Tests.TestSupport;
@@ -11,6 +13,54 @@ namespace FusionCanvas.App.Tests;
 
 public sealed class ArtworkStyleManagementWindowHeadlessTests
 {
+    [AvaloniaFact]
+    public async Task PasteImageButtonAddsClipboardPngToDraftAndReportsEmptyClipboard()
+    {
+        var workspaceId = Guid.NewGuid();
+        var service = new StaticArtworkStyleManagementService(new ArtworkStyleManagementState(
+            workspaceId,
+            [],
+            new Dictionary<Guid, IReadOnlyList<ArtworkStyleReferenceState>>()));
+        var window = new ArtworkStyleManagementWindow(service, workspaceId);
+
+        try
+        {
+            window.Show();
+            var viewModel = Assert.IsType<ArtworkStyleManagementViewModel>(window.DataContext);
+            var paste = window.GetVisualDescendants().OfType<Button>()
+                .Single(button => AutomationProperties.GetName(button) == "Paste style reference image");
+            var references = window.GetVisualDescendants().OfType<ListBox>()
+                .Single(control => AutomationProperties.GetName(control) == "Style reference images");
+
+            viewModel.PasteImageSourceAsync = () => Task.FromResult<string?>(Path.Combine(Path.GetTempPath(), "screenshot.png"));
+            paste.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await HeadlessUiWait.UntilAsync(() => references.Items.Count == 1, "clipboard image appended");
+            Assert.Equal("screenshot.png", references.Items[0]);
+            Assert.True(viewModel.HasUnsavedDraft);
+
+            viewModel.PasteImageSourceAsync = () => Task.FromResult<string?>(Path.Combine(Path.GetTempPath(), "second-screenshot.png"));
+            var pasteKey = new KeyEventArgs
+            {
+                RoutedEvent = InputElement.KeyDownEvent,
+                Key = Key.V,
+                KeyModifiers = KeyModifiers.Control
+            };
+            references.RaiseEvent(pasteKey);
+            await HeadlessUiWait.UntilAsync(() => references.Items.Count == 2, "Ctrl+V appends clipboard image");
+            Assert.True(pasteKey.Handled);
+
+            viewModel.PasteImageSourceAsync = () => Task.FromResult<string?>(null);
+            paste.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await HeadlessUiWait.UntilAsync(() => viewModel.HasError, "empty clipboard guidance");
+            Assert.Equal(2, references.Items.Count);
+            Assert.Contains("does not contain an image", viewModel.Error);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public async Task ManagerRendersWorkspaceStylesAndKeepsDraftWhenSelectionOrDeletionIsCancelled()
     {

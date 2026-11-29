@@ -37,6 +37,14 @@ FusionCanvas SHALL import style reference images into managed workspace storage,
 - **THEN** FusionCanvas copies it into managed workspace storage
 - **AND** the style references the managed copy rather than the original path
 
+#### Scenario: User pastes a screenshot as a style reference
+- **WHEN** the user presses the Paste image button or focuses the Reference images list and presses Ctrl+V while the clipboard contains an image
+- **THEN** FusionCanvas appends the clipboard image to the current unsaved style draft as a PNG reference
+- **AND** preserves its order with the other draft references
+- **AND** does not persist it until the user saves the style
+- **WHEN** the clipboard does not contain an image
+- **THEN** FusionCanvas leaves the draft unchanged and explains that no image is available to paste
+
 #### Scenario: User removes or replaces a style reference
 - **WHEN** the user saves a style after removing or replacing a reference image
 - **THEN** the saved style uses only its newly saved ordered references

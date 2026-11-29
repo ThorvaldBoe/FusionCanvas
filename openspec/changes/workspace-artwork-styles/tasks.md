@@ -24,7 +24,7 @@
 - [x] 4.1 Add workspace-scoped style management using a focused list/editor surface with create, update, reference-image handling, deletion impact confirmation, validation, save-failure, and unsaved-draft behavior.
 - [x] 4.2 Add Manage artwork styles in Workspace settings and ensure management is scoped to the active workspace.
 - [x] 4.3 Add the Design style selector and Add new shortcut; preserve the originating Item, select a newly created style on return, and expose reference-capacity or missing-image guidance.
-- [ ] 4.4 Add view-model and Avalonia headless tests for settings access, selection persistence/re-entry, Add new round trip, focus and Item preservation, draft discard, delete confirmation/cancel, and blocked generation states. (Settings entry is covered; style manager and selector journeys need dedicated headless coverage.)
+- [ ] 4.4 Add view-model and Avalonia headless tests for settings access, selection persistence/re-entry, Add new round trip, focus and Item preservation, draft discard, delete confirmation/cancel, blocked generation states, and pasting a clipboard screenshot into the reference-image draft. (Settings entry is covered; style manager and selector journeys need dedicated headless coverage.)
 
 ## 5. Acceptance verification and completion gates
 
