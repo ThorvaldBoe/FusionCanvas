@@ -130,8 +130,12 @@ public sealed class CatalogSetupViewModel : INotifyPropertyChanged
     private string _mockupSourceMetadataAssistanceStatus = string.Empty;
     private long _mockupSourceMetadataAssistanceVersion;
     private MockupTemplateCoveragePlan? _coveragePlan;
+    private long _coveragePlanRequestVersion;
     private MockupTemplateCoverageGroupingStrategy _coverageGroupingStrategy = MockupTemplateCoverageGroupingStrategy.ColorFirst;
     private MockupTemplateCoverageRequirement? _selectedCoverageRequirement;
+    private MockupTemplateReadinessResult? _mockupTemplateReadiness;
+    private bool _mockupTemplateReadinessIsDirty = true;
+    private bool _isReplacingTemplateColorChoices;
     private LocalMockupSourceDraftViewModel? _selectedCoverageExemplar;
 
     public CatalogSetupViewModel(ICatalogSetupService catalog, IMockupTemplateSetupService mockups, IOfferingManagementService? offeringManagement = null, IProviderCatalogCandidateSource? providerCatalog = null, IMockupTemplateSourceImageService? sourceImages = null, IAssetFilePicker? filePicker = null, IRasterImageMetadataReader? rasterImageMetadataReader = null, IMockupSourceMetadataAssistanceService? mockupSourceMetadataAssistance = null, IMockupPlacementPreviewReader? mockupPlacementPreviewReader = null, IMockupOutputResolutionSettingsService? mockupOutputResolutionSettings = null)
@@ -146,7 +150,11 @@ public sealed class CatalogSetupViewModel : INotifyPropertyChanged
         _mockupSourceMetadataAssistance = mockupSourceMetadataAssistance;
         _mockupPlacementPreviewReader = mockupPlacementPreviewReader;
         _mockupOutputResolutionSettings = mockupOutputResolutionSettings;
-        TemplateColorChoices.CollectionChanged += (_, _) => RefreshFilteredTemplateColorChoices();
+        TemplateColorChoices.CollectionChanged += (_, _) =>
+        {
+            if (!_isReplacingTemplateColorChoices)
+                RefreshFilteredTemplateColorChoices();
+        };
         MockupTemplateCards.CollectionChanged += (_, _) => NotifyMockupTemplateCardsChanged();
 
         SaveOfferingCommand = new AsyncRelayCommand(SaveOfferingAsync, CanSaveOffering);
@@ -198,18 +206,18 @@ public sealed class CatalogSetupViewModel : INotifyPropertyChanged
         KeepEditingMockupTemplateCommand = new RelayCommand(_ => IsMockupTemplateDiscardConfirmationVisible = false, () => IsMockupTemplateDiscardConfirmationVisible);
         CreateTemplateCommand = new AsyncRelayCommand(CreateTemplateAsync, CanCreateTemplate);
         BrowseLocalSourceCommand = new AsyncRelayCommand(BrowseLocalSourceAsync, () => CanEdit && IsAddingTemplate && _sourceImages is not null);
-        GenerateCoveragePlanCommand = new AsyncRelayCommand(GenerateCoveragePlanAsync, () => CanEdit && IsAddingTemplate && SelectedTemplate is not null && _sourceImages is not null);
-        SelectCoverageRequirementCommand = new RelayCommand(SelectCoverageRequirement, () => CanEdit && IsAddingTemplate);
+        GenerateCoveragePlanCommand = new AsyncRelayCommand(GenerateCoveragePlanAsync, () => CanEditCoveragePlan && IsAddingTemplate && SelectedTemplate is not null && _sourceImages is not null);
+        SelectCoverageRequirementCommand = new RelayCommand(SelectCoverageRequirement, () => CanEditCoveragePlan && IsAddingTemplate);
         AddCoverageRequirementImageCommand = new RelayCommand(parameter =>
         {
             if (parameter is MockupTemplateCoverageRequirement requirement) SelectedCoverageRequirement = requirement;
             if (BrowseLocalSourceCommand.CanExecute(null)) BrowseLocalSourceCommand.Execute(null);
-        }, () => CanEdit && IsAddingTemplate && _sourceImages is not null && CoveragePlan is not null && !IsCoveragePlanStale);
+        }, () => CanEditCoveragePlan && IsAddingTemplate && _sourceImages is not null && CoveragePlan is not null && !IsCoveragePlanStale);
         AssignExistingCoverageImageCommand = new RelayCommand(parameter =>
         {
             SelectCoverageRequirement(parameter);
             AssignExistingCoverageImage();
-        }, () => CanEdit && IsAddingTemplate && HasSelectedLocalSource && SelectedLocalSource?.IsManaged == true && _sourceImages is not null && CoveragePlan is not null && !IsCoveragePlanStale);
+        }, () => CanEditCoveragePlan && IsAddingTemplate && HasSelectedLocalSource && SelectedLocalSource?.IsManaged == true && _sourceImages is not null && CoveragePlan is not null && !IsCoveragePlanStale);
         RemoveLocalSourceCommand = new RelayCommand(parameter =>
         {
             if (parameter is LocalMockupSourceDraftViewModel draft) RemoveLocalSource(draft);
@@ -385,10 +393,12 @@ public sealed class CatalogSetupViewModel : INotifyPropertyChanged
         private set
         {
             if (!SetField(ref _isCoverageLoading, value)) return;
+            OnPropertyChanged(nameof(CanEditCoveragePlan));
             NotifyCoveragePresentation();
             NotifyCommands();
         }
     }
+    public bool CanEditCoveragePlan => CanEdit && !IsCoverageLoading;
     public string CoverageError
     {
         get => _coverageError;
@@ -748,7 +758,18 @@ public sealed class CatalogSetupViewModel : INotifyPropertyChanged
             return $"{size.WidthInches:0.##} × {size.HeightInches:0.##} in · {size.WidthMillimetres:0.#} × {size.HeightMillimetres:0.#} mm";
         }
     }
-    public string TemplateName { get => _templateName; set { if (SetField(ref _templateName, value)) { NotifyMockupTemplateDraftChanged(); NotifyCommands(); } } }
+    public string TemplateName
+    {
+        get => _templateName;
+        set
+        {
+            if (!SetField(ref _templateName, value)) return;
+            OnPropertyChanged(nameof(HasMeaningfulMockupTemplateDraft));
+            OnPropertyChanged(nameof(MockupTemplateSaveValidationMessage));
+            OnPropertyChanged(nameof(HasMockupTemplateSaveValidationMessage));
+            if (CreateTemplateCommand is AsyncRelayCommand command) command.NotifyCanExecuteChanged();
+        }
+    }
     public string TemplateColorSearchText
     {
         get => _templateColorSearchText;
@@ -1519,13 +1540,23 @@ public sealed class CatalogSetupViewModel : INotifyPropertyChanged
     private async Task GenerateCoveragePlanAsync()
     {
         if (_sourceImages is null || SelectedOffering is null || SelectedTemplate is null) return;
-        IsBusy = true;
+        var requestVersion = ++_coveragePlanRequestVersion;
+        var storeId = SelectedOffering.StoreId;
+        var templateId = SelectedTemplate.Id;
+        var groupingStrategy = CoverageGroupingStrategy;
         IsCoverageLoading = true;
         CoverageError = string.Empty;
         ErrorMessage = string.Empty;
         try
         {
-            CoveragePlan = await _sourceImages.PlanAsync(SelectedOffering.StoreId, SelectedTemplate.Id, CoverageGroupingStrategy).ConfigureAwait(true);
+            var plan = await _sourceImages.PlanAsync(storeId, templateId, groupingStrategy).ConfigureAwait(true);
+            if (requestVersion != _coveragePlanRequestVersion
+                || !IsAddingTemplate
+                || SelectedOffering?.StoreId != storeId
+                || SelectedTemplate?.Id != templateId)
+                return;
+
+            CoveragePlan = plan;
             if (CoveragePlan is null)
             {
                 CoverageError = "Coverage planning is unavailable for this Mockup Template.";
@@ -1534,13 +1565,19 @@ public sealed class CatalogSetupViewModel : INotifyPropertyChanged
         }
         catch (Exception exception)
         {
-            CoverageError = exception.Message;
-            ErrorMessage = exception.Message;
+            if (requestVersion == _coveragePlanRequestVersion
+                && IsAddingTemplate
+                && SelectedOffering?.StoreId == storeId
+                && SelectedTemplate?.Id == templateId)
+            {
+                CoverageError = exception.Message;
+                ErrorMessage = exception.Message;
+            }
         }
         finally
         {
-            IsCoverageLoading = false;
-            IsBusy = false;
+            if (requestVersion == _coveragePlanRequestVersion)
+                IsCoverageLoading = false;
         }
     }
 
@@ -2002,6 +2039,7 @@ public sealed class CatalogSetupViewModel : INotifyPropertyChanged
     private void BeginEditTemplate(MockupTemplate? template)
     {
         if (!CanEdit || template is null) return;
+        _coveragePlanRequestVersion++;
         SelectedTemplate = template;
         SelectedPlaceholder = AvailablePlaceholders.FirstOrDefault(value => value.Id == template.TargetPlaceholderId);
         TemplateName = template.Name;
@@ -2046,6 +2084,7 @@ public sealed class CatalogSetupViewModel : INotifyPropertyChanged
     private void BeginNewTemplate()
     {
         if (!CanEdit || SelectedOffering is null) return;
+        _coveragePlanRequestVersion++;
         SelectedTemplate = null;
         SelectedPlaceholder = null;
         TemplateName = string.Empty;
@@ -2637,7 +2676,15 @@ public sealed class CatalogSetupViewModel : INotifyPropertyChanged
             .Select(value => new OptionValueChoiceViewModel(value, ValueLabel(value)) { IsSelected = selectedTemplateColorIds.Contains(value.Id) })
             .ToArray();
         foreach (var choice in templateColors) choice.PropertyChanged += ChoiceSelectionChanged;
-        Replace(TemplateColorChoices, templateColors);
+        _isReplacingTemplateColorChoices = true;
+        try
+        {
+            Replace(TemplateColorChoices, templateColors);
+        }
+        finally
+        {
+            _isReplacingTemplateColorChoices = false;
+        }
         RefreshFilteredTemplateColorChoices();
 
         var selectedTemplateOptionIds = TemplateAdditionalOptionChoices.Where(value => value.IsSelected).Select(value => value.Value.Id).ToHashSet();
@@ -2656,7 +2703,7 @@ public sealed class CatalogSetupViewModel : INotifyPropertyChanged
         {
             if (sender is OptionValueChoiceViewModel choice && TemplateColorChoices.Contains(choice))
             {
-                RefreshFilteredTemplateColorChoices();
+                MoveTemplateColorChoiceToSortedPosition(choice);
             }
 
             ResetBulkPreview();
@@ -2677,6 +2724,29 @@ public sealed class CatalogSetupViewModel : INotifyPropertyChanged
             .ThenBy(value => value.Label, StringComparer.OrdinalIgnoreCase);
         Replace(FilteredTemplateColorChoices, ordered);
         OnPropertyChanged(nameof(HasNoMatchingTemplateColors));
+    }
+
+    private void MoveTemplateColorChoiceToSortedPosition(OptionValueChoiceViewModel choice)
+    {
+        var oldIndex = FilteredTemplateColorChoices.IndexOf(choice);
+        if (oldIndex < 0) return;
+
+        var newIndex = 0;
+        foreach (var other in FilteredTemplateColorChoices)
+        {
+            if (ReferenceEquals(other, choice)) continue;
+            if (CompareTemplateColorChoices(other, choice) <= 0) newIndex++;
+        }
+
+        if (newIndex != oldIndex) FilteredTemplateColorChoices.Move(oldIndex, newIndex);
+    }
+
+    private static int CompareTemplateColorChoices(OptionValueChoiceViewModel left, OptionValueChoiceViewModel right)
+    {
+        var selectionOrder = right.IsSelected.CompareTo(left.IsSelected);
+        return selectionOrder != 0
+            ? selectionOrder
+            : StringComparer.OrdinalIgnoreCase.Compare(left.Label, right.Label);
     }
 
     private string ValueLabel(OfferingOptionValue value)
@@ -2700,7 +2770,7 @@ public sealed class CatalogSetupViewModel : INotifyPropertyChanged
 
     private bool CanCreateTemplate()
     {
-        if (!CanEdit || !IsAddingTemplate || SelectedOffering is null || string.IsNullOrWhiteSpace(TemplateName)) return false;
+        if (!CanEdit || IsCoverageLoading || !IsAddingTemplate || SelectedOffering is null || string.IsNullOrWhiteSpace(TemplateName)) return false;
         if (!TryParseMaximumMockupLongEdge(out _)) return false;
         if (_sourceImages is not null && HasPendingLocalSourceChanges && SelectedProviderMockup is null)
             return true;
@@ -2911,6 +2981,8 @@ public sealed class CatalogSetupViewModel : INotifyPropertyChanged
 
     private void EndTemplateDraft()
     {
+        _coveragePlanRequestVersion++;
+        IsCoverageLoading = false;
         IsMockupTemplateDiscardConfirmationVisible = false;
         IsAddingTemplate = false;
         TemplateColorSearchText = string.Empty;
@@ -2920,6 +2992,7 @@ public sealed class CatalogSetupViewModel : INotifyPropertyChanged
 
     private void NotifyMockupTemplateDraftChanged()
     {
+        _mockupTemplateReadinessIsDirty = true;
         OnPropertyChanged(nameof(HasMeaningfulMockupTemplateDraft));
         OnPropertyChanged(nameof(MockupTemplateLifecycleLabel));
         OnPropertyChanged(nameof(MockupTemplateReadinessMessages));
@@ -2954,18 +3027,31 @@ public sealed class CatalogSetupViewModel : INotifyPropertyChanged
 
     private MockupTemplateReadinessResult CurrentMockupTemplateReadiness()
     {
+        if (!_mockupTemplateReadinessIsDirty && _mockupTemplateReadiness is not null)
+            return _mockupTemplateReadiness;
+
         if (SelectedOffering is null)
-            return new([MockupTemplateReadinessBlocker.MissingTargetDesignArea, MockupTemplateReadinessBlocker.MissingColors, MockupTemplateReadinessBlocker.MissingImage, MockupTemplateReadinessBlocker.MissingMapping]);
+        {
+            var readiness = new MockupTemplateReadinessResult(
+                [MockupTemplateReadinessBlocker.MissingTargetDesignArea, MockupTemplateReadinessBlocker.MissingColors,
+                    MockupTemplateReadinessBlocker.MissingImage, MockupTemplateReadinessBlocker.MissingMapping]);
+            _mockupTemplateReadiness = readiness;
+            _mockupTemplateReadinessIsDirty = false;
+            return readiness;
+        }
         var templateId = SelectedTemplate?.Id ?? Guid.Parse("00000000-0000-0000-0000-000000000001");
         var template = new MockupTemplate(templateId, SelectedOffering.Id, SelectedPlaceholder?.Id, string.IsNullOrWhiteSpace(TemplateName) ? "Draft" : TemplateName, null, 1, false, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch);
         _ = TryCreateMapping(out var mapping);
         var revision = new MockupTemplateRevision(templateId, templateId, 1, template.TargetPlaceholderId, DateTimeOffset.UnixEpoch,
             providerMockupReference: SelectedProviderMockup?.ProviderReference, imageMapping: mapping);
-        return MockupTemplateReadinessPolicy.Evaluate(new(template, revision,
+        var evaluatedReadiness = MockupTemplateReadinessPolicy.Evaluate(new(template, revision,
             TemplateColorChoices.Where(value => value.IsSelected).Select(value => value.Value.Id).ToArray(),
             Options, OptionValues, Variants, Placeholders, SelectedProviderMockup?.SupportedColorOptionValueIds.ToHashSet(),
             SourceImages: SelectedTemplate is null ? null : _templateSourceImages,
             SourceImageOptionValues: SelectedTemplate is null ? null : _templateSourceConditions));
+        _mockupTemplateReadiness = evaluatedReadiness;
+        _mockupTemplateReadinessIsDirty = false;
+        return evaluatedReadiness;
     }
 
     private bool TryCreateMapping(out MockupImageSpaceMapping? mapping)
