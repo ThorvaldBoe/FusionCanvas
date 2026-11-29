@@ -2196,9 +2196,19 @@
                       <TextBlock Text="Mockup template" FontWeight="SemiBold" />
                       <ComboBox ItemsSource="{Binding ListingTool.Templates}"
                                 SelectedItem="{Binding ListingTool.SelectedTemplate, Mode=TwoWay}"
-                                DisplayMemberBinding="{Binding Name}"
+                                DisplayMemberBinding="{Binding DisplayName}"
                                 AutomationProperties.Name="Mockup template"
                                 AutomationProperties.AutomationId="Listing.MockupTemplateSelector" />
+                      <TextBlock Text="{Binding ListingTool.SelectedTemplateCoverageSummary}"
+                                 IsVisible="{Binding ListingTool.HasSelectedTemplateCoverageSummary}"
+                                 TextWrapping="Wrap"
+                                 Foreground="{DynamicResource SecondaryTextBrush}"
+                                 AutomationProperties.Name="Selected template Color coverage" />
+                      <TextBlock Text="{Binding ListingTool.SelectedTemplateCoverageGuidance}"
+                                 IsVisible="{Binding ListingTool.HasSelectedTemplateCoverageGuidance}"
+                                 TextWrapping="Wrap"
+                                 Foreground="{DynamicResource WarningTextBrush}"
+                                 AutomationProperties.Name="Selected template uncovered Colors" />
                       <TextBlock Text="{Binding ListingTool.BlockedReason}"
                                  IsVisible="{Binding ListingTool.HasBlockedReason}"
                                  TextWrapping="Wrap"
@@ -2217,6 +2227,11 @@
                                          TextWrapping="Wrap"
                                          Foreground="{DynamicResource SecondaryTextBrush}"
                                          AutomationProperties.Name="Affected Variant mockup guidance" />
+                              <TextBlock Text="{Binding RequestCoverageGuidance}"
+                                         IsVisible="{Binding HasRequestCoverageGuidance}"
+                                         TextWrapping="Wrap"
+                                         Foreground="{DynamicResource SecondaryTextBrush}"
+                                         AutomationProperties.Name="Selected Color mockup guidance" />
                             </StackPanel>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>

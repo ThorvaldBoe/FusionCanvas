@@ -73,9 +73,18 @@ public sealed class ListingStageToolViewModel : INotifyPropertyChanged, IDisposa
             if (ReferenceEquals(_selectedTemplate, value)) return;
             _selectedTemplate = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(SelectedTemplateCoverageSummary));
+            OnPropertyChanged(nameof(HasSelectedTemplateCoverageSummary));
+            OnPropertyChanged(nameof(SelectedTemplateCoverageGuidance));
+            OnPropertyChanged(nameof(HasSelectedTemplateCoverageGuidance));
             SelectedTemplateId = value?.Id;
         }
     }
+
+    public string SelectedTemplateCoverageSummary => SelectedTemplate?.CoverageSummary ?? string.Empty;
+    public bool HasSelectedTemplateCoverageSummary => SelectedTemplate?.HasCoverageSummary == true;
+    public string SelectedTemplateCoverageGuidance => SelectedTemplate?.CoverageAffectedColorGuidance ?? string.Empty;
+    public bool HasSelectedTemplateCoverageGuidance => SelectedTemplate?.HasCoverageAffectedColorGuidance == true;
 
     public IMockupFilePicker FilePicker { get => _filePicker; set => _filePicker = value ?? new NullMockupFilePicker(); }
     public Bitmap? PreviewBitmap => _previewBitmap;
@@ -123,12 +132,17 @@ public sealed class ListingStageToolViewModel : INotifyPropertyChanged, IDisposa
             }
 
             Templates.Clear();
-            foreach (var template in state.Templates) Templates.Add(new(template.Id, template.Name));
+            foreach (var template in state.Templates)
+            {
+                var diagnostic = state.CandidateDiagnostics.SingleOrDefault(value => value.TemplateId == template.Id);
+                var coverage = diagnostic?.RequestCoverage;
+                Templates.Add(new(template.Id, template.Name, coverage, diagnostic?.Blockers.Count == 0));
+            }
             TemplateDiagnostics.Clear();
-            foreach (var diagnostic in state.CandidateDiagnostics)
+            foreach (var diagnostic in state.CandidateDiagnostics.Where(value => value.RequestCoverage?.IsAvailable != true))
             {
                 var guidance = string.Join(Environment.NewLine, diagnostic.Blockers.Select(MockupTemplateReadinessMessageTranslator.Translate));
-                TemplateDiagnostics.Add(new(diagnostic.TemplateName, guidance, diagnostic.Blockers, diagnostic.CoveragePlan));
+                TemplateDiagnostics.Add(new(diagnostic.TemplateName, guidance, diagnostic.Blockers, diagnostic.CoveragePlan, diagnostic.RequestCoverage));
             }
             OnPropertyChanged(nameof(HasTemplateDiagnostics));
             SelectedTemplate = state.SelectedTemplateId is Guid selectedId
@@ -188,10 +202,12 @@ public sealed class ListingStageToolViewModel : INotifyPropertyChanged, IDisposa
                 }
             }
             ErrorMessage = result.Diagnostics.Count == 0 ? result.Error : string.Join(" ", result.Diagnostics.Select(value => $"{value.ColorValue}: {value.Message}"));
-            if (result.Outputs.Count > 0 && result.Diagnostics.Count == 0)
+            if (result.Outputs.Count > 0)
             {
                 StaleMessage = null;
-                FeedbackMessage = $"Generated {result.Outputs.Count} mockup{(result.Outputs.Count == 1 ? string.Empty : "s")}. Review the gallery below.";
+                FeedbackMessage = result.Diagnostics.Count == 0
+                    ? $"Generated {result.Outputs.Count} mockup{(result.Outputs.Count == 1 ? string.Empty : "s")}. Review the gallery below."
+                    : $"Generated {result.Outputs.Count} mockup{(result.Outputs.Count == 1 ? string.Empty : "s")}; some selected Colors were skipped. Review the results and diagnostics below.";
             }
         }
         catch (Exception exception) { ErrorMessage = exception.Message; }

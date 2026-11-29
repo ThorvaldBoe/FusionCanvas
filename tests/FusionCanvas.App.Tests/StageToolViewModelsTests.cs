@@ -628,6 +628,31 @@ public class StageToolViewModelsTests
     }
 
     [Fact]
+    public async Task ListingTool_OffersPartiallyCoveredTemplateAndShowsSkippedColorsBeforeApply()
+    {
+        var templateId = Guid.NewGuid();
+        var coverage = new MockupTemplateRequestCoverage([
+            new(Guid.NewGuid(), "Black", MockupTemplateColorCoverageStatus.Covered, [Guid.NewGuid()], ["Black / M"], [Guid.NewGuid()], "Covered."),
+            new(Guid.NewGuid(), "Navy", MockupTemplateColorCoverageStatus.MissingSource, [Guid.NewGuid()], ["Navy / M"], [], "No complete source image matches.")
+        ]);
+        var template = new MockupTemplate(templateId, Guid.NewGuid(), Guid.NewGuid(), "Front", null, 1, false, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
+        var vm = new ListingStageToolViewModel(new StubMockupGenerationService(new MockupGenerationState(
+            Guid.NewGuid(), Guid.NewGuid(), false, string.Empty, [template], templateId, [], ["Black", "Navy"],
+            null, null, [new(templateId, "Front", [MockupTemplateReadinessBlocker.MissingVariantSourceImage], RequestCoverage: coverage)])));
+
+        await vm.LoadAsync(Guid.NewGuid(), ItemStatus.Draft, canEdit: true, TestContext.Current.CancellationToken);
+
+        var selected = Assert.Single(vm.Templates);
+        Assert.True(vm.CanApply);
+        Assert.Equal("1 of 2 selected Colors are covered. Offering-wide coverage is incomplete.", vm.SelectedTemplateCoverageSummary);
+        Assert.Equal("Navy: No complete source image matches.", vm.SelectedTemplateCoverageGuidance);
+        Assert.True(vm.HasSelectedTemplateCoverageGuidance);
+        Assert.Empty(vm.TemplateDiagnostics);
+        Assert.Equal(templateId, selected.Id);
+        Assert.Equal("Front — partial for selected Colors (Offering incomplete)", selected.DisplayName);
+    }
+
+    [Fact]
     public async Task ListingTool_DistinguishesOfferingWithNoTemplates()
     {
         var vm = new ListingStageToolViewModel(new StubMockupGenerationService(new MockupGenerationState(

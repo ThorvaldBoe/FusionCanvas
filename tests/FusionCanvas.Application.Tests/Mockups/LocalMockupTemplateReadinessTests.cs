@@ -101,6 +101,104 @@ public sealed class LocalMockupTemplateReadinessTests
     }
 
     [Fact]
+    public async Task ListingOffersGloballyDraftTemplateForCoveredSelectedColorAndSkipsUncoveredColor()
+    {
+        var snapshot = CreateSnapshot();
+        var offering = snapshot.BlueprintOfferings.Single();
+        var template = snapshot.MockupTemplates.Single();
+        var revision = snapshot.MockupTemplateRevisions.Single();
+        var blackId = snapshot.OfferingOptionValues.Single(value => value.Value == "Black").Id;
+        var blackImages = snapshot.MockupTemplateSourceImages.Where(image =>
+            snapshot.MockupTemplateSourceImageOptionValues.Any(value => value.SourceImageId == image.Id && value.OptionValueId == blackId)).ToArray();
+        var sourceAssetIds = blackImages.Select(value => value.SourceAssetId).ToHashSet();
+        snapshot = snapshot with
+        {
+            MockupTemplateSourceImages = blackImages,
+            MockupTemplateSourceImageOptionValues = snapshot.MockupTemplateSourceImageOptionValues.Where(value => blackImages.Any(image => image.Id == value.SourceImageId)).ToArray(),
+            MockupTemplateRevisionSourceImages = blackImages.Select(image => new MockupTemplateRevisionSourceImage(image.Id, revision.Id, image.SourceAssetId, image.ImageMapping)).ToArray(),
+            MockupTemplateRevisionSourceImageOptionValues = snapshot.MockupTemplateSourceImageOptionValues
+                .Where(value => blackImages.Any(image => image.Id == value.SourceImageId))
+                .Select(value => new MockupTemplateRevisionSourceImageOptionValue(value.SourceImageId, value.OptionValueId)).ToArray(),
+            Assets = [.. snapshot.Assets.Where(value => value.Kind != AssetKind.MockupImage || sourceAssetIds.Contains(value.Id)),
+                .. blackImages.Select(image => new Asset(image.SourceAssetId, offering.StoreId, "source.png", null, AssetKind.MockupImage,
+                    $"assets/{image.Id}.png", null, false, false, Now, Now, "{}"))]
+        };
+        var item = new Item(Guid.NewGuid(), offering.StoreId, null, null, "Partial listing", null, ItemStatus.Draft, WorkflowStage.Listing, false, Now, Now, "{}");
+        var design = new Asset(Guid.NewGuid(), offering.StoreId, "design.png", null, AssetKind.ExportedImage, "assets/design.png", null, false, false, Now, Now, "{}");
+        var row = new DesignVariantRow(Guid.NewGuid(), item.Id, true, 0);
+        snapshot = snapshot with
+        {
+            Items = [item], ItemListingConfigurations = [new(item.Id, offering.Id)],
+            DesignSelectedColors = [new(item.Id, "Black"), new(item.Id, "Navy")],
+            DesignVariantRows = [row], DesignVariantRowColors = [new(row.Id, "Black"), new(row.Id, "Navy")],
+            DesignSlotAssignments = [new(row.Id, template.TargetPlaceholderId!.Value, design.Id)],
+            Assets = [.. snapshot.Assets, design]
+        };
+        var repository = new MemoryRepository(snapshot);
+        var files = new MemoryFileStore();
+        var service = new MockupGenerationService(repository, files, new MockupTemplateSetupService(repository), new StubCompositor());
+
+        var state = await service.LoadAsync(item.Id, false, string.Empty, TestContext.Current.CancellationToken);
+        var result = await service.ApplyAsync(new(item.Id, template.Id), TestContext.Current.CancellationToken);
+
+        Assert.Null(state.BlockedReason);
+        Assert.Equal(template.Id, Assert.Single(state.Templates).Id);
+        var diagnostic = Assert.Single(state.CandidateDiagnostics);
+        Assert.Contains(MockupTemplateReadinessBlocker.MissingVariantSourceImage, diagnostic.Blockers);
+        Assert.True(diagnostic.RequestCoverage!.IsPartial);
+        Assert.Equal(1, diagnostic.RequestCoverage.CoveredColorCount);
+        Assert.True(result.Succeeded);
+        Assert.Equal("Black", Assert.Single(result.Outputs).ColorValue);
+        Assert.Equal("Navy", Assert.Single(result.Diagnostics).ColorValue);
+        Assert.Equal(1, files.SaveCount);
+    }
+
+    [Fact]
+    public async Task ApplyRechecksCoverageAfterTheListingSummaryWasLoaded()
+    {
+        var snapshot = CreateSnapshot();
+        var offering = snapshot.BlueprintOfferings.Single();
+        var template = snapshot.MockupTemplates.Single();
+        var revision = snapshot.MockupTemplateRevisions.Single();
+        var blackId = snapshot.OfferingOptionValues.Single(value => value.Value == "Black").Id;
+        var blackImages = snapshot.MockupTemplateSourceImages.Where(image =>
+            snapshot.MockupTemplateSourceImageOptionValues.Any(value => value.SourceImageId == image.Id && value.OptionValueId == blackId)).ToArray();
+        var item = new Item(Guid.NewGuid(), offering.StoreId, null, null, "Stale listing", null, ItemStatus.Draft, WorkflowStage.Listing, false, Now, Now, "{}");
+        var design = new Asset(Guid.NewGuid(), offering.StoreId, "design.png", null, AssetKind.ExportedImage, "assets/design.png", null, false, false, Now, Now, "{}");
+        var row = new DesignVariantRow(Guid.NewGuid(), item.Id, true, 0);
+        snapshot = snapshot with
+        {
+            Items = [item], ItemListingConfigurations = [new(item.Id, offering.Id)],
+            ListingColorSelections = [new(item.Id, blackId, row.Id, 0)], DesignVariantRows = [row],
+            DesignSlotAssignments = [new(row.Id, template.TargetPlaceholderId!.Value, design.Id)],
+            MockupTemplateRevisionSourceImages = blackImages.Select(image => new MockupTemplateRevisionSourceImage(image.Id, revision.Id, image.SourceAssetId, image.ImageMapping)).ToArray(),
+            MockupTemplateRevisionSourceImageOptionValues = snapshot.MockupTemplateSourceImageOptionValues
+                .Where(value => blackImages.Any(image => image.Id == value.SourceImageId))
+                .Select(value => new MockupTemplateRevisionSourceImageOptionValue(value.SourceImageId, value.OptionValueId)).ToArray(),
+            Assets = [design, .. blackImages.Select(image => new Asset(image.SourceAssetId, offering.StoreId, "source.png", null,
+                AssetKind.MockupImage, $"assets/{image.Id}.png", null, false, false, Now, Now, "{}"))]
+        };
+        var repository = new MemoryRepository(snapshot);
+        var files = new MemoryFileStore();
+        var service = new MockupGenerationService(repository, files, new MockupTemplateSetupService(repository), new StubCompositor());
+
+        var state = await service.LoadAsync(item.Id, false, string.Empty, TestContext.Current.CancellationToken);
+        await repository.SaveAsync(snapshot with
+        {
+            MockupTemplateSourceImages = snapshot.MockupTemplateSourceImages.Where(image => !blackImages.Any(black => black.Id == image.Id)).ToArray(),
+            MockupTemplateSourceImageOptionValues = snapshot.MockupTemplateSourceImageOptionValues.Where(value => !blackImages.Any(image => image.Id == value.SourceImageId)).ToArray(),
+            MockupTemplateRevisionSourceImages = [], MockupTemplateRevisionSourceImageOptionValues = []
+        }, TestContext.Current.CancellationToken);
+        var result = await service.ApplyAsync(new(item.Id, template.Id), TestContext.Current.CancellationToken);
+
+        Assert.Equal(template.Id, Assert.Single(state.Templates).Id);
+        Assert.False(result.Succeeded);
+        Assert.Empty(result.Outputs);
+        Assert.Equal("Black", Assert.Single(result.Diagnostics).ColorValue);
+        Assert.Equal(0, files.SaveCount);
+    }
+
+    [Fact]
     public async Task Apply_SanitizesWindowsInvalidCharactersFromGeneratedFileNames()
     {
         var snapshot = CreateSnapshot();
