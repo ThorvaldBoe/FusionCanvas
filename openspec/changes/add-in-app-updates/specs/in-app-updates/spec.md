@@ -52,6 +52,20 @@ The application SHALL keep update discovery out of the permanent workspace footp
 - **THEN** the surface shows an explicit checking state followed by up-to-date, available, or actionable failure state
 - **AND** the user can retry after a recoverable failure
 
+#### Scenario: User starts an update from the utility rail
+- **WHEN** an installer-capable release build has discovered a compatible update and the user activates the utility-rail action
+- **THEN** FusionCanvas asks whether to download and install the identified version
+- **WHEN** the user confirms
+- **THEN** the About/settings update surface shows download progress and any recoverable failure
+- **AND** FusionCanvas verifies the installer before applying it and shuts down for installation
+- **WHEN** the user cancels the confirmation
+- **THEN** FusionCanvas remains open and no installer download begins
+
+#### Scenario: Development build opens update details
+- **WHEN** a development build has discovered a compatible update and the user activates the utility-rail action
+- **THEN** FusionCanvas opens About/settings and explains that installation requires an installed release build
+- **AND** no installer download or handoff is attempted
+
 ### Requirement: Installer downloads are verified before handoff
 FusionCanvas SHALL download the candidate installer only after explicit user action, SHALL require HTTPS and a supported release source, SHALL verify the downloaded bytes against the manifest SHA-256 digest, and SHALL not launch an installer when verification fails.
 

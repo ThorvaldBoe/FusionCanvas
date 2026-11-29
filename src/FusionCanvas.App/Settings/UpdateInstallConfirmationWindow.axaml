@@ -1,0 +1,27 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="FusionCanvas.App.Settings.UpdateInstallConfirmationWindow"
+        Title="Install FusionCanvas update"
+        Width="460"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource ElevatedSurfaceBrush}">
+  <Grid RowDefinitions="Auto,Auto" Margin="{DynamicResource Token.Layout.PageInset}" RowSpacing="{DynamicResource Token.Spacing.Gap.WidePlus}">
+    <StackPanel Spacing="{DynamicResource Token.Spacing.GroupGap}">
+      <TextBlock Text="Install FusionCanvas update?"
+                 FontSize="{DynamicResource Token.Typography.SurfaceHeading}"
+                 FontWeight="SemiBold" />
+      <TextBlock x:Name="ConfirmationMessage"
+                 TextWrapping="Wrap"
+                 FontSize="{DynamicResource Token.Typography.SectionHeading}" />
+    </StackPanel>
+    <StackPanel Grid.Row="1"
+                Orientation="Horizontal"
+                HorizontalAlignment="Right"
+                Spacing="{DynamicResource Token.Spacing.ControlGap}">
+      <Button Content="Cancel" MinWidth="90" Click="OnCancelClick" AutomationProperties.AutomationId="Updates.ConfirmCancel" />
+      <Button Content="Download and install" MinWidth="160" Click="OnConfirmClick" Classes="primary" AutomationProperties.AutomationId="Updates.ConfirmInstall" />
+    </StackPanel>
+  </Grid>
+</Window>

@@ -14,6 +14,7 @@
 | Running application during upgrade | Hosted Windows smoke test in run 37345986624 | Pass | The silent installer invocation failed while a `FusionCanvas.App.exe` process stub was present, then succeeded after the stub was stopped. Interactive mode has Retry/Cancel messaging in the NSIS script. |
 | Uninstall preserves data | Hosted Windows smoke test in run 37345986624 | Pass | The uninstaller removed the temporary application directory and selected shortcuts while preserving the user-data sentinel; the harness cleaned up the sentinel afterward. |
 | Candidate boundary / no release channel | Workflow and documentation inspection | Pass by inspection | The workflow uploads a retained artifact only; it creates no GitHub Release or update manifest. |
+| Finish-page launch checkbox | NSIS source inspection and supplemental interactive Windows setup check | Pending | `MUI_FINISHPAGE_RUN` targets the installed executable and is selected by default; `MUI_FINISHPAGE_RUN_NOTCHECKED` is not defined. Interactive selection and clearing still need a Windows check. |
 
 ## Additional checks
 

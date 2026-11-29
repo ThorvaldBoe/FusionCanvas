@@ -1,6 +1,7 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using FusionCanvas.App.Settings;
@@ -245,8 +246,15 @@ public class SettingsWindowTests
 
         Assert.True(railUpdateButton.IsVisible);
         Assert.Equal("Updates.Available", AutomationProperties.GetAutomationId(railUpdateButton));
-        Assert.Same(settings.Updates.UpdateCommand, railUpdateButton.Command);
+        Assert.Null(railUpdateButton.Command);
         Assert.Equal(2, Grid.GetRow(railUpdateButton));
+
+        railUpdateButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        fixture.PumpLayout();
+
+        Assert.True(settings.IsOpen);
+        Assert.True(settings.IsAboutSection);
+        Assert.Equal(0, updateService.DownloadCount);
     }
 
     [AvaloniaFact]
@@ -543,6 +551,7 @@ public class SettingsWindowTests
     {
         public UpdateCheckResult CheckResult { get; set; } = new(UpdateCheckStatus.UpToDate, null);
         public bool BlockDownload { get; set; }
+        public int DownloadCount { get; private set; }
         public TaskCompletionSource<bool> DownloadStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public Task<UpdateCheckResult> CheckForUpdateAsync(UpdateTrack track = UpdateTrack.Stable, CancellationToken cancellationToken = default) =>
@@ -550,6 +559,7 @@ public class SettingsWindowTests
 
         public async Task<VerifiedUpdatePackage> DownloadAsync(UpdateManifest manifest, IProgress<UpdateDownloadProgress>? progress = null, CancellationToken cancellationToken = default)
         {
+            DownloadCount++;
             if (BlockDownload)
             {
                 DownloadStarted.TrySetResult(true);

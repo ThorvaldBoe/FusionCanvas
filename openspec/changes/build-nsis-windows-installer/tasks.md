@@ -15,6 +15,7 @@
 
 - [ ] 3.1 Update installation documentation to describe the Program Files default, elevation, all-users shortcuts, upgrade compatibility, and per-user data preservation.
 - [ ] 3.2 Confirm candidate workflow still gates on deterministic tests and publishes versioned installer, checksum, and provenance without creating a release or update manifest.
+- [x] 3.3 Add an optional, initially selected finish-page checkbox that launches FusionCanvas after successful setup or update; leave the choice user-controlled.
 
 ## 4. Verify and record evidence
 
@@ -22,4 +23,5 @@
 - [ ] 4.2 Run `openspec validate build-nsis-windows-installer --strict` and correct all reported issues.
 - [ ] 4.3 Run `dotnet test .\FusionCanvas.sln -m:1` and record any environment limitation separately.
 - [ ] 4.4 Perform a supplemental interactive Windows check of the elevation prompt and Program Files destination.
+- [ ] 4.6 Perform a supplemental interactive check of both selected and cleared finish-page launch choices.
 - [ ] 4.5 Record the user-testing feedback, approved change, applicability, classification, and promotion target in `retrospective.md`.

@@ -28,6 +28,8 @@
 
 - [x] 4.6 Default local and candidate builds to a visible development identity and read-only update discovery; explicitly enable update download/install only for tagged release builds, with enforcement in presentation and application orchestration.
 - [x] 4.7 Add focused application and Avalonia headless coverage for the About label, development update availability without download/install actions, and release-build installer actions.
+- [x] 4.8 Make the utility-rail action ask for confirmation, show progress and errors in About, and apply a verified update after confirmation; route development builds to the read-only About explanation.
+- [x] 4.9 Add focused view-model and Avalonia headless tests for cancel-before-download, confirmed download-and-apply, and development-build routing.
 
 ## 5. Verification and acceptance evidence
 
