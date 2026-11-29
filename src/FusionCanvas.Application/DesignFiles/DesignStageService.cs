@@ -1449,7 +1449,7 @@ public sealed class DesignStageService : IDesignStageService
             selectedColors,
             rows,
             supportingImages);
-        state = state with { ListingPreviewColors = BuildListingPreviewColors(snapshot, itemId, configOfferingId) };
+        state = state with { CatalogPreviewColors = BuildCatalogPreviewColors(snapshot, itemId, configOfferingId) };
 
         var normalizedOfferings = snapshot.BlueprintOfferings
             .Where(offering => offering.StoreId == item.StoreId
@@ -1679,7 +1679,7 @@ public sealed class DesignStageService : IDesignStageService
             .ToArray();
     }
 
-    private static IReadOnlyList<DesignPreviewColorOption> BuildListingPreviewColors(
+    private static IReadOnlyList<DesignPreviewColorOption> BuildCatalogPreviewColors(
         WorkspaceSnapshot snapshot,
         Guid itemId,
         Guid? offeringId)
@@ -1703,20 +1703,12 @@ public sealed class DesignStageService : IDesignStageService
             .Where(value => value.OfferingId == activeOfferingId && colorOptionIds.Contains(value.OptionId) && !value.IsArchived)
             .ToDictionary(value => value.Id);
 
-        return snapshot.ListingColorSelections
-            .Where(selection => selection.ItemId == itemId && selection.ColorOptionValueId is not null)
-            .OrderBy(selection => selection.SortOrder)
-            .Select(selection => selection.ColorOptionValueId!.Value)
-            .Distinct()
-            .Select(optionValueId => optionValues.TryGetValue(optionValueId, out var value)
-                ? new DesignPreviewColorOption(value.Id, value.Value, ReadApproximateHex(value.MetadataJson), snapshot.ListingColorSelections
-                    .Where(selection => selection.ItemId == itemId && selection.ColorOptionValueId == optionValueId)
-                    .Select(selection => selection.SortOrder)
-                    .DefaultIfEmpty(int.MaxValue)
-                    .Min())
-                : null)
-            .Where(value => value is not null)
-            .Select(value => value!)
+        return optionValues.Values
+            .Select(value => new DesignPreviewColorOption(
+                value.Id,
+                value.Value,
+                ReadApproximateHex(value.MetadataJson),
+                value.SortOrder))
             .OrderBy(value => value.SortOrder)
             .ToArray();
     }

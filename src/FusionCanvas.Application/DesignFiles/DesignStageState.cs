@@ -21,7 +21,7 @@ public sealed record DesignStageState(
     IReadOnlyList<DesignRowSummary> Rows,
     IReadOnlyList<DesignSlotSummary> SupportingImages)
 {
-    public IReadOnlyList<DesignPreviewColorOption> ListingPreviewColors { get; init; } = [];
+    public IReadOnlyList<DesignPreviewColorOption> CatalogPreviewColors { get; init; } = [];
     public IReadOnlyList<BlueprintOffering> AvailableBlueprintOfferings { get; init; } = [];
     public IReadOnlyList<OfferingPlaceholder> AvailablePlaceholders { get; init; } = [];
     public string? SelectedProviderNetworkCode { get; init; }

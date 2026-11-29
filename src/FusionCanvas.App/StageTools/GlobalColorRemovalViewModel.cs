@@ -28,7 +28,8 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
     private ArtworkPixelRectangle? _sourceBounds;
     private ArtworkPixelRectangle? _draftBounds;
     private bool _placementDirty;
-    private Color? _previewBackgroundColor;
+    private Color _selectedPreviewBackgroundColor = Color.FromRgb(255, 255, 255);
+    private bool _isPreviewBackgroundEnabled = true;
     private double _backgroundRed = 255;
     private double _backgroundGreen = 255;
     private double _backgroundBlue = 255;
@@ -41,15 +42,15 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
         Guid assetId,
         string sourceName,
         bool isReadOnly = false,
-        IReadOnlyList<DesignPreviewColorOption>? listingPreviewColors = null)
+        IReadOnlyList<DesignPreviewColorOption>? catalogPreviewColors = null)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
         _itemId = itemId;
         _assetId = assetId;
         SourceName = string.IsNullOrWhiteSpace(sourceName) ? "Selected image" : sourceName;
         IsReadOnly = isReadOnly;
-        ListingPreviewColors = new ObservableCollection<PreviewBackgroundColorOptionViewModel>(
-            (listingPreviewColors ?? []).Select(value => new PreviewBackgroundColorOptionViewModel(value)));
+        CatalogPreviewColors = new ObservableCollection<PreviewBackgroundColorOptionViewModel>(
+            (catalogPreviewColors ?? []).Select(value => new PreviewBackgroundColorOptionViewModel(value)));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -96,16 +97,29 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
 
     public Bitmap? DisplayBitmap => OverlayBitmap ?? SourceBitmap;
 
-    public ObservableCollection<PreviewBackgroundColorOptionViewModel> ListingPreviewColors { get; }
+    public ObservableCollection<PreviewBackgroundColorOptionViewModel> CatalogPreviewColors { get; }
 
-    public bool HasListingPreviewColors => ListingPreviewColors.Count > 0;
+    public bool HasCatalogPreviewColors => CatalogPreviewColors.Count > 0;
 
-    public bool HasNoListingPreviewColors => ListingPreviewColors.Count == 0;
+    public bool HasNoCatalogPreviewColors => CatalogPreviewColors.Count == 0;
 
-    public Color? PreviewBackgroundColor => _previewBackgroundColor;
+    public bool IsPreviewBackgroundEnabled
+    {
+        get => _isPreviewBackgroundEnabled;
+        set
+        {
+            if (_isPreviewBackgroundEnabled == value) return;
+            _isPreviewBackgroundEnabled = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(PreviewBackgroundColor));
+            OnPropertyChanged(nameof(PreviewBackgroundHex));
+        }
+    }
 
-    public string PreviewBackgroundHex => _previewBackgroundColor is { } color
-        ? $"#{color.R:X2}{color.G:X2}{color.B:X2}"
+    public Color? PreviewBackgroundColor => IsPreviewBackgroundEnabled ? _selectedPreviewBackgroundColor : null;
+
+    public string PreviewBackgroundHex => IsPreviewBackgroundEnabled
+        ? $"#{_selectedPreviewBackgroundColor.R:X2}{_selectedPreviewBackgroundColor.G:X2}{_selectedPreviewBackgroundColor.B:X2}"
         : "Transparent canvas";
 
     public double BackgroundRed { get => _backgroundRed; set => SetBackgroundComponent(ref _backgroundRed, value, nameof(BackgroundRed)); }
@@ -421,7 +435,7 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
         OnPropertyChanged(nameof(StatusMessage));
     }
 
-    public void SelectListingPreviewColor(string? hex)
+    public void SelectCatalogPreviewColor(string? hex)
     {
         if (string.IsNullOrWhiteSpace(hex)) return;
         try
@@ -430,7 +444,7 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
         }
         catch (FormatException)
         {
-            ErrorMessage = "This Listing Color does not have a usable RGB display value.";
+            ErrorMessage = "This catalog color does not have a usable RGB display value.";
         }
     }
 
@@ -446,10 +460,11 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
     private void SetPreviewBackgroundColor(Color color)
     {
         color = Color.FromRgb(color.R, color.G, color.B);
-        if (_previewBackgroundColor != color)
+        if (_selectedPreviewBackgroundColor != color)
         {
-            _previewBackgroundColor = color;
-            OnPropertyChanged(nameof(PreviewBackgroundColor));
+            _selectedPreviewBackgroundColor = color;
+            if (IsPreviewBackgroundEnabled)
+                OnPropertyChanged(nameof(PreviewBackgroundColor));
             OnPropertyChanged(nameof(PreviewBackgroundHex));
         }
 
@@ -459,7 +474,7 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
         OnPropertyChanged(nameof(BackgroundRed));
         OnPropertyChanged(nameof(BackgroundGreen));
         OnPropertyChanged(nameof(BackgroundBlue));
-        foreach (var option in ListingPreviewColors)
+        foreach (var option in CatalogPreviewColors)
             option.SetSelected(HasSameRgb(option.Hex, color));
     }
 

@@ -46,7 +46,7 @@ public partial class GlobalColorRemovalWindow : Window
     private void OnSelectDisplayColorClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is GlobalColorRemovalViewModel viewModel && sender is Button { Tag: string hex })
-            viewModel.SelectListingPreviewColor(hex);
+            viewModel.SelectCatalogPreviewColor(hex);
     }
 
     private async void OnApplyClick(object? sender, RoutedEventArgs e)
