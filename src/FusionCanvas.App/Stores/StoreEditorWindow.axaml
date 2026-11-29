@@ -778,7 +778,7 @@
                                                IsVisible="{Binding HasBlueprintOfferingCards}"
                                                AutomationProperties.AutomationId="Catalog.BlueprintOfferingGrid">
                     <virtualGrid:VirtualDataGrid.Columns>
-                      <virtualColumns:VirtualDataGridTemplateColumn Header="Action" Width="72" IsSortable="False" IsResizable="False">
+                      <virtualColumns:VirtualDataGridTemplateColumn Header="Action" Width="112" IsSortable="False" IsResizable="False">
                         <virtualColumns:VirtualDataGridTemplateColumn.CellTemplate>
                           <DataTemplate x:DataType="stores:BlueprintOfferingCardViewModel">
                             <Button Content="Open"

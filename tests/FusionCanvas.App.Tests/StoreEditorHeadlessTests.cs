@@ -1519,6 +1519,7 @@ public class StoreEditorHeadlessTests
 
         var open = Assert.Single(row.Cells[0].GetVisualDescendants().OfType<Button>());
         Assert.Equal("Open", open.Content);
+        Assert.True(row.Cells[0].Bounds.Width >= open.Bounds.Width);
         Assert.Equal("Catalog.OpenOffering", AutomationProperties.GetAutomationId(open));
         Assert.Same(detailedCard, open.CommandParameter);
         Assert.NotNull(open.Command);
