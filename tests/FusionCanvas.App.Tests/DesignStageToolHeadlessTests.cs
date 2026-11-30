@@ -862,6 +862,17 @@ public class DesignStageToolHeadlessTests
 
             removeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.True(vm.DesignTool.IsRemovalConfirmationVisible);
+            window.UpdateLayout();
+
+            var confirmationPanel = Assert.Single(window.GetVisualDescendants()
+                .OfType<Border>()
+                .Where(border => border.Name == "DesignRemovalConfirmationPanel"));
+            var designScrollViewer = Assert.Single(confirmationPanel.GetVisualAncestors().OfType<ScrollViewer>());
+            var confirmationOrigin = confirmationPanel.TranslatePoint(new Point(0, 0), designScrollViewer);
+            Assert.NotNull(confirmationOrigin);
+            Assert.True(confirmationOrigin.Value.Y >= 0
+                && confirmationOrigin.Value.Y + confirmationPanel.Bounds.Height <= designScrollViewer.Viewport.Height,
+                "The removal confirmation should be scrolled into view after the Remove action.");
 
             var confirmButton = Assert.Single(window.GetVisualDescendants()
                 .OfType<Button>()

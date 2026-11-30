@@ -742,11 +742,12 @@ public partial class MainWindow : Window
         await vm.DesignTool.MakeSpecificForColorAsync(colorValue);
     }
 
-    private async void OnRemoveSpecificRow(object? sender, RoutedEventArgs e)
+    private void OnRemoveSpecificRow(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel vm || sender is not Button { Tag: Guid rowId } btn)
+        if (DataContext is not MainWindowViewModel vm || sender is not Button { Tag: Guid rowId })
             return;
         vm.DesignTool.RequestRemoveSpecificRow(rowId);
+        DesignRemovalConfirmationPanel.BringIntoView();
     }
 
     private void OnSlotDragOver(object? sender, DragEventArgs e)
@@ -874,7 +875,7 @@ public partial class MainWindow : Window
             _windowCoordinator.SetDesignPreviewFocusTarget(invokingControl);
     }
 
-    private async void OnRemoveSlotImage(object? sender, RoutedEventArgs e)
+    private void OnRemoveSlotImage(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm)
             return;
@@ -886,6 +887,7 @@ public partial class MainWindow : Window
             return;
 
         vm.DesignTool.RequestRemoveSlotImage(rowVM.RowId, slot.DesignAreaId);
+        DesignRemovalConfirmationPanel.BringIntoView();
     }
 
     private async void OnExportSlotImage(object? sender, RoutedEventArgs e)
@@ -1006,7 +1008,7 @@ public partial class MainWindow : Window
         await vm.DesignTool.OpenColorRemovalAsync(assetId, slot.AreaName);
     }
 
-    private async void OnRemoveSupportingImage(object? sender, RoutedEventArgs e)
+    private void OnRemoveSupportingImage(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm)
             return;
@@ -1014,6 +1016,7 @@ public partial class MainWindow : Window
         if (slot?.AssetId is null)
             return;
         vm.DesignTool.RequestRemoveSupportingImage(slot.AssetId.Value);
+        DesignRemovalConfirmationPanel.BringIntoView();
     }
 
     private static DesignSlotViewModel? FindSupportingImageViewModel(object? sender)

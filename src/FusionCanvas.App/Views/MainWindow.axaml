@@ -2176,7 +2176,8 @@
                                  AutomationProperties.AutomationId="Design.Error" />
 
                       <!-- Removal confirmation -->
-                      <Border IsVisible="{Binding DesignTool.IsRemovalConfirmationVisible}"
+                      <Border x:Name="DesignRemovalConfirmationPanel"
+                              IsVisible="{Binding DesignTool.IsRemovalConfirmationVisible}"
                               Padding="{DynamicResource Token.Layout.Padding.Uniform.Panel}"
                               Background="{DynamicResource SubtleSurfaceBrush}"
                               BorderBrush="{DynamicResource ControlBorderBrush}"
