@@ -29,7 +29,8 @@ public sealed class StoreContextMapper : IStoreContextMapper
             metadata.GetValueOrDefault(PlanningContextKey),
             metadata.GetValueOrDefault(UrlKey),
             int.TryParse(metadata.GetValueOrDefault(PrintifyShopIdKey), out var shopId) ? shopId : null,
-            metadata.GetValueOrDefault(PrintifyShopTitleKey));
+            metadata.GetValueOrDefault(PrintifyShopTitleKey),
+            StoreArtworkSettingsCodec.GetDefaultArtworkContrast(store.MetadataJson));
     }
 
     public Store Apply(Store store, StoreContext context)
@@ -45,6 +46,8 @@ public sealed class StoreContextMapper : IStoreContextMapper
         StringMetadataCodec.SetOptional(metadata, UrlKey, context.Url);
         StringMetadataCodec.SetOptional(metadata, PrintifyShopIdKey, context.PrintifyShopId?.ToString(System.Globalization.CultureInfo.InvariantCulture));
         StringMetadataCodec.SetOptional(metadata, PrintifyShopTitleKey, context.PrintifyShopTitle);
+        metadata = StringMetadataCodec.Parse(StoreArtworkSettingsCodec.SetDefaultArtworkContrast(
+            StringMetadataCodec.Serialize(metadata), context.DefaultArtworkContrast));
 
         return store with
         {
@@ -52,4 +55,5 @@ public sealed class StoreContextMapper : IStoreContextMapper
             MetadataJson = StringMetadataCodec.Serialize(metadata)
         };
     }
+
 }

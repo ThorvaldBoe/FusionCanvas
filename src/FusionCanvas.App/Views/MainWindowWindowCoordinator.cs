@@ -345,6 +345,10 @@ internal sealed class MainWindowWindowCoordinator
         {
             var window = new GlobalColorRemovalWindow { DataContext = editor };
             _globalColorRemovalWindow = window;
+            if (_settings is not null)
+            {
+                WindowGeometryRegistrar.Register(window, _settings, WindowLayoutKeys.EditArtwork, window.MinWidth, window.MinHeight);
+            }
             window.Closed += (_, _) =>
             {
                 if (ReferenceEquals(_globalColorRemovalWindow, window))

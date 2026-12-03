@@ -10,6 +10,8 @@ using FusionCanvas.Application.Workspaces;
 using FusionCanvas.Application.DesignFiles;
 using FusionCanvas.Application.Catalog;
 using FusionCanvas.Application.Items;
+using FusionCanvas.Application.Stores;
+using FusionCanvas.Application.AI;
 using System.Text.Json;
 using FusionCanvas.Integration.Files;
 using SixLabors.ImageSharp;
@@ -78,6 +80,97 @@ public class DesignStageServiceTests
     }
 
     [Fact]
+    public async Task LoadDesignStageStateAsync_InitializesAndPersistsStoreContrastOnceForEditableItem()
+    {
+        var snapshot = SeedWithProduct();
+        var store = snapshot.Stores.Single();
+        snapshot = snapshot with
+        {
+            Stores = [store with { MetadataJson = StoreArtworkSettingsCodec.SetDefaultArtworkContrast(store.MetadataJson, ArtworkContrast.LightOnDark) }]
+        };
+        var repository = new InMemoryWorkspaceRepository(snapshot);
+        var service = New(repository);
+        var (itemId, _) = await AddItemAndConfig(service, repository);
+
+        var firstLoad = await service.LoadDesignStageStateAsync(itemId, TestContext.Current.CancellationToken);
+        var itemMetadata = ItemMetadataCodec.ParseMetadata(repository.Snapshot.Items.Single(value => value.Id == itemId).MetadataJson);
+
+        Assert.Equal(ArtworkContrast.LightOnDark, firstLoad.ArtworkContrast);
+        Assert.Equal(nameof(ArtworkContrast.LightOnDark), itemMetadata[ItemMetadataCodec.ArtworkContrastKey]);
+        Assert.Null(firstLoad.DefaultArtworkPrompt);
+
+        var changedStore = repository.Snapshot.Stores.Single() with
+        {
+            MetadataJson = StoreArtworkSettingsCodec.SetDefaultArtworkContrast(
+                repository.Snapshot.Stores.Single().MetadataJson, ArtworkContrast.DarkOnLight)
+        };
+        repository.Snapshot = repository.Snapshot with { Stores = [changedStore] };
+        var reopened = await service.LoadDesignStageStateAsync(itemId, TestContext.Current.CancellationToken);
+
+        Assert.Equal(ArtworkContrast.LightOnDark, reopened.ArtworkContrast);
+    }
+
+    [Fact]
+    public async Task LoadDesignStageStateAsync_UsesStoreDefaultWithoutMutatingReadOnlyItem()
+    {
+        var snapshot = SeedWithProduct();
+        var store = snapshot.Stores.Single();
+        var itemId = Guid.NewGuid();
+        var item = new Item(itemId, store.Id, null, null, "Published design", null, ItemStatus.Published,
+            WorkflowStage.Listing, false, Now, Now, "{}");
+        snapshot = snapshot with
+        {
+            Stores = [store with { MetadataJson = StoreArtworkSettingsCodec.SetDefaultArtworkContrast(store.MetadataJson, ArtworkContrast.LightOnDark) }],
+            Items = [item]
+        };
+        var repository = new InMemoryWorkspaceRepository(snapshot);
+
+        var state = await New(repository).LoadDesignStageStateAsync(itemId, TestContext.Current.CancellationToken);
+
+        Assert.Equal(ArtworkContrast.LightOnDark, state.ArtworkContrast);
+        Assert.Equal("{}", repository.Snapshot.Items.Single(value => value.Id == itemId).MetadataJson);
+    }
+
+    [Fact]
+    public async Task LoadDesignStageStateAsync_InvalidItemContrastUsesStoreDefaultAndPersistsNormalizedValue()
+    {
+        var snapshot = SeedWithProduct();
+        var store = snapshot.Stores.Single();
+        var itemId = Guid.NewGuid();
+        var item = new Item(itemId, store.Id, null, null, "Draft", null, ItemStatus.Draft,
+            WorkflowStage.Design, false, Now, Now, "{\"design.artworkContrast\":\"NotAContrast\"}");
+        snapshot = snapshot with
+        {
+            Stores = [store with { MetadataJson = StoreArtworkSettingsCodec.SetDefaultArtworkContrast(store.MetadataJson, ArtworkContrast.LightOnDark) }],
+            Items = [item]
+        };
+        var repository = new InMemoryWorkspaceRepository(snapshot);
+
+        var state = await New(repository).LoadDesignStageStateAsync(itemId, TestContext.Current.CancellationToken);
+
+        Assert.Equal(ArtworkContrast.LightOnDark, state.ArtworkContrast);
+        Assert.Equal(nameof(ArtworkContrast.LightOnDark),
+            ItemMetadataCodec.ParseMetadata(repository.Snapshot.Items.Single(value => value.Id == itemId).MetadataJson)[ItemMetadataCodec.ArtworkContrastKey]);
+    }
+
+    [Fact]
+    public async Task LoadDesignStageStateAsync_MissingStoreDefaultInitializesDarkOnLight()
+    {
+        var snapshot = SeedWithProduct();
+        var store = snapshot.Stores.Single() with { MetadataJson = "{\"design.defaultArtworkContrast\":\"Unknown\"}" };
+        var itemId = Guid.NewGuid();
+        var item = new Item(itemId, store.Id, null, null, "Draft", null, ItemStatus.Draft,
+            WorkflowStage.Design, false, Now, Now, "{}");
+        var repository = new InMemoryWorkspaceRepository(snapshot with { Stores = [store], Items = [item] });
+
+        var state = await New(repository).LoadDesignStageStateAsync(itemId, TestContext.Current.CancellationToken);
+
+        Assert.Equal(ArtworkContrast.DarkOnLight, state.ArtworkContrast);
+        Assert.Equal(nameof(ArtworkContrast.DarkOnLight),
+            ItemMetadataCodec.ParseMetadata(repository.Snapshot.Items.Single(value => value.Id == itemId).MetadataJson)[ItemMetadataCodec.ArtworkContrastKey]);
+    }
+
+    [Fact]
     public async Task ArtworkPromptPreferences_PersistOverrideContrastAndAdjustmentThenResetFromCurrentContext()
     {
         var repository = new InMemoryWorkspaceRepository(SeedWithProduct());
@@ -120,7 +213,7 @@ public class DesignStageServiceTests
         Assert.True(reset.Succeeded);
         Assert.Null(reset.State!.ArtworkPromptOverride);
         Assert.Contains("updated idea", reset.State.DefaultArtworkPrompt!, StringComparison.Ordinal);
-        Assert.Contains("ARTWORK CONTRAST — DARK PRODUCT", reloaded.DefaultArtworkPrompt!, StringComparison.Ordinal);
+        Assert.StartsWith("CONTRAST — LIGHT ARTWORK FOR DARK BACKGROUND:", reloaded.DefaultArtworkPrompt!, StringComparison.Ordinal);
         Assert.Equal("Make the type vintage.", reloaded.ArtworkAdjustmentPrompt);
         Assert.Equal(FusionCanvas.Application.AI.ArtworkContrast.LightOnDark, reloaded.ArtworkContrast);
         Assert.True(reloaded.IncludeSllCompositionGuidance);

@@ -32,10 +32,11 @@ public sealed class ArtworkPromptCompilerTests
         Assert.Contains("Humor style: deadpan", prompt, StringComparison.Ordinal);
         Assert.Contains("Constraints: printable art only", prompt, StringComparison.Ordinal);
         Assert.Contains("Brand direction: playful retro typography", prompt, StringComparison.Ordinal);
-        Assert.Contains("ARTWORK CONTRAST — DARK PRODUCT", prompt, StringComparison.Ordinal);
-        Assert.Contains("Set all text in light colors with no outline", prompt, StringComparison.Ordinal);
+        Assert.StartsWith("CONTRAST — LIGHT ARTWORK FOR DARK BACKGROUND:", prompt, StringComparison.Ordinal);
+        Assert.Contains("Use light colors for all text with no outline", prompt, StringComparison.Ordinal);
         Assert.Contains("clear, thick light outline", prompt, StringComparison.Ordinal);
-        Assert.Contains("Keep the background transparent or empty", prompt, StringComparison.Ordinal);
+        Assert.Contains("Keep the image background transparent or empty", prompt, StringComparison.Ordinal);
+        Assert.Contains("do not add a dark background fill", prompt, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Side-by-side text above the bike", prompt, StringComparison.Ordinal);
         Assert.DoesNotContain("Assumptions", prompt, StringComparison.Ordinal);
         Assert.DoesNotContain("dark unisex tee", prompt, StringComparison.OrdinalIgnoreCase);
@@ -68,8 +69,8 @@ public sealed class ArtworkPromptCompilerTests
         var prompt = ArtworkPromptCompiler.BuildDefault(fixture.Snapshot, fixture.Item, fixture.Area.Id,
             ArtworkContrast.DarkOnLight, includeSllCompositionGuidance: true);
 
-        Assert.Contains("ARTWORK CONTRAST — LIGHT PRODUCT", prompt!, StringComparison.Ordinal);
-        Assert.Contains("Set all text in dark colors with no outline", prompt!, StringComparison.Ordinal);
+        Assert.StartsWith("CONTRAST — DARK ARTWORK FOR LIGHT BACKGROUND:", prompt!, StringComparison.Ordinal);
+        Assert.Contains("Use dark colors for all text with no outline", prompt!, StringComparison.Ordinal);
         Assert.Contains("clear, thick dark outline", prompt!, StringComparison.Ordinal);
         Assert.DoesNotContain("Side-by-side text above the bike", prompt!, StringComparison.Ordinal);
     }

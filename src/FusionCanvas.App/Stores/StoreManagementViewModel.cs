@@ -142,6 +142,7 @@ public sealed class StoreManagementViewModel : INotifyPropertyChanged, IAsyncDis
                 or nameof(StoreConfigurationViewModel.BrandDirection)
                 or nameof(StoreConfigurationViewModel.PlanningContext)
                 or nameof(StoreConfigurationViewModel.Url)
+                or nameof(StoreNicheConfigurationViewModel.DefaultArtworkContrast)
                 or nameof(StoreNicheConfigurationViewModel.SelectedFulfillmentStrategy))
             {
                 OnPropertyChanged(args.PropertyName);
@@ -882,6 +883,15 @@ public sealed class StoreManagementViewModel : INotifyPropertyChanged, IAsyncDis
             RaiseEditorStateProperties();
         }
     }
+
+    public FusionCanvas.Application.AI.ArtworkContrast DefaultArtworkContrast
+    {
+        get => _storeConfiguration.DefaultArtworkContrast;
+        set => _storeConfiguration.DefaultArtworkContrast = value;
+    }
+
+    public IReadOnlyList<StoreArtworkContrastChoice> DefaultArtworkContrastOptions =>
+        _storeConfiguration.DefaultArtworkContrastOptions;
 
     public string Description
     {
@@ -2068,7 +2078,8 @@ public sealed class StoreManagementViewModel : INotifyPropertyChanged, IAsyncDis
             EmptyToNull(PlanningContext),
             EmptyToNull(Url),
             PrintifyCredentials is null ? _printifyShopId : PrintifyCredentials.SelectedShopId,
-            PrintifyCredentials?.SelectedShop?.Title ?? _printifyShopTitle);
+            PrintifyCredentials?.SelectedShop?.Title ?? _printifyShopTitle,
+            DefaultArtworkContrast);
 
     private NicheContext CurrentNicheContext() =>
         new(

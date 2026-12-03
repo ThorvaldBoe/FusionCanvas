@@ -2014,6 +2014,7 @@
                           <ComboBox ItemsSource="{Binding DesignTool.ArtworkStyles}"
                                     SelectedItem="{Binding DesignTool.SelectedArtworkStyle, Mode=TwoWay}"
                                     DisplayMemberBinding="{Binding Title}"
+                                    MinWidth="240"
                                     IsEnabled="{Binding !DesignTool.IsReadOnly}"
                                     AutomationProperties.Name="Artwork style"
                                     AutomationProperties.AutomationId="Design.ArtworkStyleSelector" />

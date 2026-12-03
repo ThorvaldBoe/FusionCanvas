@@ -48,6 +48,37 @@ public class StoreEditorHeadlessTests
     private static readonly DateTimeOffset Now = new(2026, 7, 4, 12, 0, 0, TimeSpan.Zero);
 
     [AvaloniaFact]
+    public void StoreDefaultArtworkContrast_IsBoundSavedAndReadOnlyForArchivedStore()
+    {
+        var storeId = Guid.NewGuid();
+        var storeMetadata = FusionCanvas.Application.Stores.StoreArtworkSettingsCodec.SetDefaultArtworkContrast("{}", ArtworkContrast.LightOnDark);
+        var store = new Store(storeId, "Contrast Store", null, false, Now, Now, storeMetadata);
+        var window = CreateEditorWindow(customStore: store);
+        var viewModel = (StoreManagementViewModel)window.DataContext!;
+        var selector = Assert.Single(window.GetVisualDescendants().OfType<ComboBox>(), comboBox =>
+            AutomationProperties.GetAutomationId(comboBox) == "StoreEditor.DefaultArtworkContrast");
+
+        Assert.Equal(ArtworkContrast.LightOnDark, selector.SelectedValue);
+        Assert.True(selector.IsEnabled);
+        selector.SelectedValue = ArtworkContrast.DarkOnLight;
+        Assert.Equal(ArtworkContrast.DarkOnLight, viewModel.DefaultArtworkContrast);
+        Assert.True(viewModel.HasUnsavedChanges);
+        window.Close();
+
+        var archivedStore = store with { IsArchived = true };
+        var archivedWindow = CreateEditorWindow(customStore: archivedStore);
+        var archivedViewModel = (StoreManagementViewModel)archivedWindow.DataContext!;
+        archivedViewModel.SelectStoreForEditing(Assert.Single(archivedViewModel.ArchivedStores));
+        archivedWindow.UpdateLayout();
+        var archivedSelector = Assert.Single(archivedWindow.GetVisualDescendants().OfType<ComboBox>(), comboBox =>
+            AutomationProperties.GetAutomationId(comboBox) == "StoreEditor.DefaultArtworkContrast");
+
+        Assert.Equal(ArtworkContrast.LightOnDark, archivedSelector.SelectedValue);
+        Assert.False(archivedSelector.IsEnabled);
+        archivedWindow.Close();
+    }
+
+    [AvaloniaFact]
     public void StoreEditorWindow_DetachesViewModelAndCatalogSubscriptionsOnRebindAndClose()
     {
         var window = CreateEditorWindow();

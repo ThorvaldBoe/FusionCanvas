@@ -65,6 +65,29 @@ public class WindowGeometryPersistenceTests
     }
 
     [AvaloniaFact]
+    public void EditArtworkWindowKey_RestoresAndPersistsItsOwnGeometry()
+    {
+        var store = new RecordingGeometryStore();
+        store.Stored[WindowLayoutKeys.EditArtwork] = new WindowGeometrySettings(20, 30, 720, 560);
+        var window = new Window();
+        WindowGeometryRegistrar.Register(window, store, WindowLayoutKeys.EditArtwork, 200, 150);
+        window.Show();
+        window.UpdateLayout();
+        window.UpdateLayout();
+
+        Assert.Equal(new Avalonia.PixelPoint(20, 30), window.Position);
+        Assert.Equal(720, window.Width);
+        Assert.Equal(560, window.Height);
+
+        window.Position = new Avalonia.PixelPoint(120, 90);
+        window.Width = 760;
+        window.Height = 580;
+        window.Close();
+
+        Assert.Equal(new WindowGeometrySettings(120, 90, 760, 580), store.WindowGeometry[WindowLayoutKeys.EditArtwork]);
+    }
+
+    [AvaloniaFact]
     public void Attach_UsesIndependentGeometryForEachWindowKey()
     {
         var store = new RecordingGeometryStore();

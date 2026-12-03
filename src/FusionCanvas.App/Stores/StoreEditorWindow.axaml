@@ -198,6 +198,21 @@
             <TextBox Text="{Binding BrandDirection}"
                      PlaceholderText="Brand direction"
                      Classes="field" />
+            <StackPanel Spacing="{DynamicResource Token.Spacing.CompactGap}">
+              <TextBlock Text="Default artwork contrast for new designs"
+                         FontWeight="SemiBold" />
+              <ComboBox ItemsSource="{Binding DefaultArtworkContrastOptions}"
+                        SelectedValue="{Binding DefaultArtworkContrast, Mode=TwoWay}"
+                        SelectedValueBinding="{Binding Value}"
+                        DisplayMemberBinding="{Binding Label}"
+                        IsEnabled="{Binding CanEditStoreConfiguration}"
+                        AutomationProperties.Name="Default artwork contrast for new designs"
+                        AutomationProperties.AutomationId="StoreEditor.DefaultArtworkContrast" />
+              <TextBlock Text="This sets the starting contrast for Items when they first enter Design. Existing Items keep their saved choice."
+                         TextWrapping="Wrap"
+                         FontSize="{DynamicResource Token.Typography.Caption}"
+                         Foreground="{DynamicResource SecondaryTextBrush}" />
+            </StackPanel>
             <TextBox Text="{Binding PlanningContext}"
                      PlaceholderText="Planning context"
                      Classes="field" />

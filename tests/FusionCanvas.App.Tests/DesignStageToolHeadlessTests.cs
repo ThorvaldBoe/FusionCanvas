@@ -575,6 +575,24 @@ public class DesignStageToolHeadlessTests
     }
 
     [AvaloniaFact]
+    public void DesignStageArtworkStyleSelector_HasReadableMinimumWidthAndBoundSelection()
+    {
+        using var fixture = new MainWindowFixture();
+        NavigateToDesign(fixture.ViewModel);
+        fixture.PumpLayout();
+
+        var selector = Assert.Single(fixture.Window.GetVisualDescendants().OfType<ComboBox>(), comboBox =>
+            AutomationProperties.GetAutomationId(comboBox) == "Design.ArtworkStyleSelector");
+
+        Assert.Equal(240, selector.MinWidth);
+        Assert.Same(fixture.ViewModel.DesignTool.ArtworkStyles, selector.ItemsSource);
+        var general = fixture.ViewModel.DesignTool.ArtworkStyles.Single(option => option.Id is null);
+        selector.SelectedItem = general;
+        fixture.PumpLayout();
+        Assert.Equal(general, fixture.ViewModel.DesignTool.SelectedArtworkStyle);
+    }
+
+    [AvaloniaFact]
     public void ReadOnlyState_ReadOnlyReasonDisplayed()
     {
         using var fixture = new MainWindowFixture();
