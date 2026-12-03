@@ -71,6 +71,32 @@
                 <Slider Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="255" TickFrequency="1" Value="{Binding BackgroundBlue, Mode=TwoWay}" AutomationProperties.Name="Preview background blue" />
                 <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding BackgroundBlue, StringFormat='{}{0:0}'}" VerticalAlignment="Center" />
               </Grid>
+              <TextBlock Text="Quick colors" FontWeight="SemiBold" />
+              <ItemsControl ItemsSource="{Binding QuickPreviewColors}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="stageTools:PreviewBackgroundColorOptionViewModel">
+                    <Button Tag="{Binding Hex}"
+                            Click="OnSelectQuickBackgroundClick"
+                            ToolTip.Tip="{Binding Name}"
+                            AutomationProperties.Name="{Binding Name, StringFormat='Quick preview background: {0}'}"
+                            Margin="2"
+                            Padding="2">
+                      <Grid>
+                        <Border Width="34" Height="20" Background="{Binding SwatchBrush}"
+                                BorderBrush="{DynamicResource Token.Color.Border}"
+                                BorderThickness="1" />
+                        <TextBlock Text="✓" IsVisible="{Binding IsSelected}"
+                                   HorizontalAlignment="Right" VerticalAlignment="Top"
+                                   FontSize="10" FontWeight="Bold"
+                                   Foreground="{DynamicResource Token.Color.TextStrong}" />
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
               <TextBlock Text="Catalog colors" FontWeight="SemiBold" />
               <TextBlock Text="No catalog colors are available for this Offering."
                          IsVisible="{Binding HasNoCatalogPreviewColors}"
@@ -150,6 +176,11 @@
                      IsIndeterminate="True"
                      Height="{DynamicResource Token.Control.ProgressHeight}"
                      AutomationProperties.Name="Updating color removal preview" />
+        <Button Content="Remove color"
+                Click="OnRemoveColorClick"
+                IsEnabled="{Binding CanRemoveColor}"
+                HorizontalAlignment="Left"
+                AutomationProperties.Name="Stage selected color removal" />
       </StackPanel>
     </Grid>
 

@@ -24,10 +24,31 @@ public interface IGlobalColorRemovalService
         int y,
         CancellationToken cancellationToken = default);
 
+    Task<GlobalColorRemovalSampleResult> SampleDraftColorAsync(
+        Guid itemId,
+        Guid assetId,
+        int x,
+        int y,
+        IReadOnlyList<GlobalColorRemovalParameters> stagedParameters,
+        CancellationToken cancellationToken = default);
+
     Task<GlobalColorRemovalPreviewResult> PreviewAsync(
         Guid itemId,
         Guid assetId,
         GlobalColorRemovalParameters parameters,
+        CancellationToken cancellationToken = default);
+
+    Task<GlobalColorRemovalPreviewResult> PreviewDraftAsync(
+        Guid itemId,
+        Guid assetId,
+        IReadOnlyList<GlobalColorRemovalParameters> stagedParameters,
+        GlobalColorRemovalParameters parameters,
+        CancellationToken cancellationToken = default);
+
+    Task<GlobalColorRemovalSourceResult> RenderDraftAsync(
+        Guid itemId,
+        Guid assetId,
+        IReadOnlyList<GlobalColorRemovalParameters> stagedParameters,
         CancellationToken cancellationToken = default);
 
     Task<GlobalColorRemovalApplyResult> ApplyAsync(
@@ -39,7 +60,7 @@ public interface IGlobalColorRemovalService
     Task<GlobalColorRemovalApplyResult> ApplyEditsAsync(
         Guid itemId,
         Guid assetId,
-        GlobalColorRemovalParameters? parameters,
+        IReadOnlyList<GlobalColorRemovalParameters> parameters,
         ArtworkPixelRectangle? targetBounds,
         CancellationToken cancellationToken = default);
 }

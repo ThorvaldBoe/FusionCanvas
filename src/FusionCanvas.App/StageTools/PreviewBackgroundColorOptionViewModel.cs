@@ -7,6 +7,11 @@ namespace FusionCanvas.App.StageTools;
 
 public sealed class PreviewBackgroundColorOptionViewModel(DesignPreviewColorOption option) : INotifyPropertyChanged
 {
+    public PreviewBackgroundColorOptionViewModel(string name, string hex)
+        : this(new DesignPreviewColorOption(Guid.Empty, name, hex, 0))
+    {
+    }
+
     private bool _isSelected;
 
     public event PropertyChangedEventHandler? PropertyChanged;

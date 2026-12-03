@@ -49,6 +49,18 @@ public partial class GlobalColorRemovalWindow : Window
             viewModel.SelectCatalogPreviewColor(hex);
     }
 
+    private void OnSelectQuickBackgroundClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is GlobalColorRemovalViewModel viewModel && sender is Button { Tag: string hex })
+            viewModel.SelectQuickPreviewColor(hex);
+    }
+
+    private async void OnRemoveColorClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is GlobalColorRemovalViewModel viewModel)
+            await viewModel.StageRemovalAsync();
+    }
+
     private async void OnApplyClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not GlobalColorRemovalViewModel viewModel)

@@ -92,6 +92,18 @@ public sealed class GlobalColorRemovalService : IGlobalColorRemovalService
         int y,
         CancellationToken cancellationToken = default)
     {
+        return await SampleDraftColorAsync(itemId, assetId, x, y, [], cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<GlobalColorRemovalSampleResult> SampleDraftColorAsync(
+        Guid itemId,
+        Guid assetId,
+        int x,
+        int y,
+        IReadOnlyList<GlobalColorRemovalParameters> stagedParameters,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(stagedParameters);
         if (x < 0 || y < 0)
         {
             return GlobalColorRemovalSampleResult.Failure("The selected image coordinate is invalid.");
@@ -106,7 +118,7 @@ public sealed class GlobalColorRemovalService : IGlobalColorRemovalService
         try
         {
             await using var stream = await _fileStore.OpenReadAsync(source.Asset!.WorkspaceRelativePath, cancellationToken).ConfigureAwait(false);
-            var color = await _processor.SampleAsync(stream, x, y, cancellationToken).ConfigureAwait(false);
+            var color = await _processor.SampleAsync(stream, x, y, stagedParameters, cancellationToken).ConfigureAwait(false);
             return color is { } value
                 ? GlobalColorRemovalSampleResult.Success(value)
                 : GlobalColorRemovalSampleResult.Failure("Pick a visible pixel from the image.");
@@ -148,6 +160,17 @@ public sealed class GlobalColorRemovalService : IGlobalColorRemovalService
         GlobalColorRemovalParameters parameters,
         CancellationToken cancellationToken = default)
     {
+        return await PreviewDraftAsync(itemId, assetId, [], parameters, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<GlobalColorRemovalPreviewResult> PreviewDraftAsync(
+        Guid itemId,
+        Guid assetId,
+        IReadOnlyList<GlobalColorRemovalParameters> stagedParameters,
+        GlobalColorRemovalParameters parameters,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(stagedParameters);
         ArgumentNullException.ThrowIfNull(parameters);
         var source = await ResolveSourceAsync(itemId, assetId, cancellationToken).ConfigureAwait(false);
         if (!source.Succeeded)
@@ -158,12 +181,35 @@ public sealed class GlobalColorRemovalService : IGlobalColorRemovalService
         try
         {
             await using var stream = await _fileStore.OpenReadAsync(source.Asset!.WorkspaceRelativePath, cancellationToken).ConfigureAwait(false);
-            var preview = await _processor.PreviewAsync(stream, parameters, cancellationToken).ConfigureAwait(false);
+            var preview = await _processor.PreviewAsync(stream, stagedParameters, parameters, cancellationToken).ConfigureAwait(false);
             return GlobalColorRemovalPreviewResult.Success(preview);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return GlobalColorRemovalPreviewResult.Failure($"The color-removal preview failed. {exception.Message}");
+        }
+    }
+
+    public async Task<GlobalColorRemovalSourceResult> RenderDraftAsync(
+        Guid itemId,
+        Guid assetId,
+        IReadOnlyList<GlobalColorRemovalParameters> stagedParameters,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(stagedParameters);
+        var source = await ResolveSourceAsync(itemId, assetId, cancellationToken).ConfigureAwait(false);
+        if (!source.Succeeded)
+            return GlobalColorRemovalSourceResult.Failure(source.Error!);
+
+        try
+        {
+            await using var stream = await _fileStore.OpenReadAsync(source.Asset!.WorkspaceRelativePath, cancellationToken).ConfigureAwait(false);
+            var bytes = await _processor.RenderDraftAsync(stream, stagedParameters, cancellationToken).ConfigureAwait(false);
+            return GlobalColorRemovalSourceResult.Success(assetId, source.Asset.Name, bytes);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return GlobalColorRemovalSourceResult.Failure($"The current artwork draft could not be rendered. {exception.Message}");
         }
     }
 
@@ -174,17 +220,18 @@ public sealed class GlobalColorRemovalService : IGlobalColorRemovalService
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(parameters);
-        return await ApplyEditsAsync(itemId, assetId, parameters, null, cancellationToken).ConfigureAwait(false);
+        return await ApplyEditsAsync(itemId, assetId, [parameters], null, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<GlobalColorRemovalApplyResult> ApplyEditsAsync(
         Guid itemId,
         Guid assetId,
-        GlobalColorRemovalParameters? parameters,
+        IReadOnlyList<GlobalColorRemovalParameters> parameters,
         ArtworkPixelRectangle? targetBounds,
         CancellationToken cancellationToken = default)
     {
-        if (parameters is null && targetBounds is null)
+        ArgumentNullException.ThrowIfNull(parameters);
+        if (parameters.Count == 0 && targetBounds is null)
             return GlobalColorRemovalApplyResult.Failure("Make a color or placement change before applying.");
         if (targetBounds is { IsFinitePositive: false })
             return GlobalColorRemovalApplyResult.Failure("The artwork placement bounds are invalid.");
@@ -213,14 +260,14 @@ public sealed class GlobalColorRemovalService : IGlobalColorRemovalService
                 originalBounds = detectedBounds;
             }
 
-            if (parameters is not null)
+            if (parameters.Count > 0)
             {
                 await using var stream = new MemoryStream(sourceBytes, writable: false);
                 var raster = await _processor.ApplyAsync(stream, parameters, cancellationToken).ConfigureAwait(false);
                 if (raster.MatchedPixelCount == 0)
-                    return GlobalColorRemovalApplyResult.Failure("There are no visible pixels matching the selected color and tolerance.");
+                    return GlobalColorRemovalApplyResult.Failure("There are no visible pixels matching the selected colors and tolerances.");
                 if (raster.RemainingVisiblePixelCount <= 0)
-                    return GlobalColorRemovalApplyResult.Failure("The selected color and tolerance would remove all visible artwork.");
+                    return GlobalColorRemovalApplyResult.Failure("The selected colors and tolerances would remove all visible artwork.");
                 outputBytes = raster.Png;
                 matchedPixelCount = raster.MatchedPixelCount;
             }
@@ -279,11 +326,10 @@ public sealed class GlobalColorRemovalService : IGlobalColorRemovalService
             JsonSerializer.Serialize(new
             {
                 derivedFromAssetId = source.Asset.Id,
-                operation = parameters is null
+                operation = parameters.Count == 0
                     ? "artwork-placement"
                     : targetBounds is null ? "global-color-removal" : "design-artwork-edit",
-                color = parameters?.Color.ToHex(),
-                tolerance = parameters?.Tolerance
+                colorRemovals = parameters.Select(parameter => new { color = parameter.Color.ToHex(), tolerance = parameter.Tolerance }).ToArray()
             }));
         var newLink = new AssetLink(newAssetId, WorkspaceEntityKind.Item, itemId);
         var contentRiskReview = CreateUnreviewedReview(newAssetId, outputBytes);
