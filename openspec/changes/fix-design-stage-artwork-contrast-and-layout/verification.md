@@ -1,0 +1,26 @@
+# Verification
+
+Record test names, results, and relevant evidence for each criterion during implementation. Do not treat an aggregate test pass as evidence for a failed criterion.
+
+| Capability / scenario | Planned verification | Result / evidence |
+|---|---|---|
+| design-artwork-prompting / Editable design inherits and saves the Store default | `DesignStageServiceTests.LoadDesignStageStateAsync_InitializesAndPersistsStoreContrastOnceForEditableItem`. | Pass — Item starts with Store `LightOnDark`, saves it, and retains it after the Store default changes. |
+| design-artwork-prompting / Existing design keeps saved contrast when Store default changes | Same service test reloads after changing Store to `DarkOnLight`. | Pass — saved Item choice remains `LightOnDark`. |
+| design-artwork-prompting / Store has no valid contrast default | `StoreContextMapperTests.Read_DefaultsMissingOrInvalidArtworkContrastToDarkOnLight`; `DesignStageServiceTests.LoadDesignStageStateAsync_MissingStoreDefaultInitializesDarkOnLight`. | Pass — absent, unknown, and undefined enum values resolve to `DarkOnLight`; editable Item stores fallback. |
+| design-artwork-prompting / Read-only design does not persist an inherited contrast | `DesignStageServiceTests.LoadDesignStageStateAsync_UsesStoreDefaultWithoutMutatingReadOnlyItem`. | Pass — state displays `LightOnDark`; Item metadata remains unchanged. |
+| design-artwork-prompting / Creator chooses Light on dark | `ArtworkPromptCompilerTests.BuildDefault_UsesCurrentContextAndSeparatesContrastFromBackground`. | Pass — contrast is the first prompt instruction, text is light with no outline, illustration details retain conditional contrasting outlines, and transparent background/no-fill guidance remains. |
+| design-artwork-prompting / Creator chooses Dark on light | `ArtworkPromptCompilerTests.BuildDefault_OmitsStaleSllCompositionAndUsesDarkOnLightDirection`. | Pass — inverse direction is first and retains the transparent background constraint. |
+| design-artwork-prompting / Creator edits the contrast-bearing prompt | `DesignStageServiceTests.ArtworkPromptPreferences_PersistOverrideContrastAndAdjustmentThenResetFromCurrentContext`. | Pass — contrast restores; custom prompt remains exact until reset; reset compiles the current default. |
+| design-artwork-prompting / Contrast remains independent from image background transparency | Same prompt-preference service test. | Pass — transparency preference remains false after contrast is set to Light on dark. |
+| store-management / User changes a Store's default contrast | `StoreContextMapperTests.Apply_SerializesFeatureMetadataAndPreservesUnknownKeys` and `Read_MapsStoreDescriptionAndFeatureMetadata`; App test confirms draft selection enters dirty state. | Pass — metadata round-trip preserves `LightOnDark` and unrelated metadata. |
+| store-management / New design takes the current Store default | `DesignStageServiceTests.LoadDesignStageStateAsync_InitializesAndPersistsStoreContrastOnceForEditableItem`. | Pass — one-time Item snapshot remains stable after Store default change. |
+| store-management / New or legacy Store has no valid contrast default | Mapper theory plus service fallback test. | Pass — editor/service default is Dark on light. |
+| store-management / Archived Store setting is read-only | `StoreEditorHeadlessTests.StoreDefaultArtworkContrast_IsBoundSavedAndReadOnlyForArchivedStore`. | Pass — selected value is visible and selector is disabled for archived Store. |
+| window-layout-persistence / Non-transient secondary window reopens at its last placement | `WindowGeometryPersistenceTests.EditArtworkWindowKey_RestoresAndPersistsItsOwnGeometry`. | Pass — the Edit artwork key restores and captures its own normal bounds. |
+| window-layout-persistence / Edit artwork window reopens at its last placement | Same geometry test; `MainWindowWindowCoordinator.SyncGlobalColorRemovalWindow` registers `GlobalColorRemovalWindow` using `WindowLayoutKeys.EditArtwork`. | Pass — shared lifecycle is used with the stable key. |
+| window-layout-persistence / Reusable Store Management editor reopens at its last placement | Existing shared geometry registration tests; this change does not alter Store editor geometry. | Pass — no regression in solution baseline. |
+| window-layout-persistence / Transient confirmation dialog keeps default placement | Code review: the registration is limited to `GlobalColorRemovalWindow`; `ArtworkAdjustmentDiscardWindow` remains transient and unregistered. | Pass — no geometry lifecycle was added to the discard confirmation. |
+| Design selector remains readable | `DesignStageToolHeadlessTests.DesignStageArtworkStyleSelector_HasReadableMinimumWidthAndBoundSelection`. | Pass — selector has a 240px minimum width and a routed selected-item update reaches the view model. |
+| Focused regression checks | Application, Integration, and App test projects. | Pass — 753 Application, 479 Integration, and 1,085 App tests. |
+| Solution baseline | `dotnet test .\FusionCanvas.sln`. | Pass — Domain 306, UiDescription 29, Application 753, Integration 479, App 1,085; all passed. |
+| Strict OpenSpec validation | `openspec validate fix-design-stage-artwork-contrast-and-layout --type change --strict`. | Pass — change is valid. |

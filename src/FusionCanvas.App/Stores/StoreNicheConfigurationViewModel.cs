@@ -11,7 +11,8 @@ namespace FusionCanvas.App.Stores;
 public sealed class StoreNicheConfigurationViewModel : StoreConfigurationViewModel
 {
     private sealed record StoreDraft(string Name, string Description, string Notes, string TargetMarket,
-        string BrandDirection, string PlanningContext, string Url, FulfillmentStrategy Strategy, int? PrintifyShopId, string? PrintifyShopTitle, bool PrintifyShopSelectionChanged);
+        string BrandDirection, string PlanningContext, string Url, FulfillmentStrategy Strategy, int? PrintifyShopId,
+        string? PrintifyShopTitle, bool PrintifyShopSelectionChanged, ArtworkContrast DefaultArtworkContrast);
     private sealed record NicheDraft(string Name, string Description, string Audience, string HumorStyle,
         string VisualStyleGuidance, string Constraints, string Risks, string ResearchNotes, string Notes);
 
@@ -43,6 +44,12 @@ public sealed class StoreNicheConfigurationViewModel : StoreConfigurationViewMod
     private FulfillmentStrategy _fulfillmentStrategy = FulfillmentStrategy.Manual;
     private int? _printifyShopId;
     private string? _printifyShopTitle;
+    private ArtworkContrast _defaultArtworkContrast = ArtworkContrast.DarkOnLight;
+    private static readonly IReadOnlyList<StoreArtworkContrastChoice> StoreArtworkContrastChoices =
+    [
+        new(ArtworkContrast.LightOnDark, "Light on dark"),
+        new(ArtworkContrast.DarkOnLight, "Dark on light")
+    ];
 
     public StoreNicheConfigurationViewModel(
         IStoreManagementService stores,
@@ -69,7 +76,7 @@ public sealed class StoreNicheConfigurationViewModel : StoreConfigurationViewMod
             var storeDraftChanged = args.PropertyName is nameof(NewStoreName) or nameof(Description) or nameof(Notes)
                 or nameof(TargetMarket) or nameof(BrandDirection) or nameof(PlanningContext) or nameof(Url)
                 or nameof(SelectedFulfillmentStrategy) or nameof(PrintifyShopId) or nameof(PrintifyShopTitle)
-                or nameof(PrintifyShopSelectionChanged);
+                or nameof(PrintifyShopSelectionChanged) or nameof(DefaultArtworkContrast);
             var nicheDraftChanged = args.PropertyName is nameof(NicheName) or nameof(NicheDescription) or nameof(NicheAudience)
                 or nameof(NicheHumorStyle) or nameof(NicheVisualStyleGuidance) or nameof(NicheConstraints)
                 or nameof(NicheRisks) or nameof(NicheResearchNotes) or nameof(NicheNotes);
@@ -90,6 +97,19 @@ public sealed class StoreNicheConfigurationViewModel : StoreConfigurationViewMod
     }
     public int? PrintifyShopId { get => _printifyShopId; set { if (_printifyShopId != value) { _printifyShopId = value; RaiseProperty(); RaiseDirtyState(); } } }
     public string? PrintifyShopTitle { get => _printifyShopTitle; set { if (_printifyShopTitle != value) { _printifyShopTitle = value; RaiseProperty(); RaiseDirtyState(); } } }
+    public ArtworkContrast DefaultArtworkContrast
+    {
+        get => _defaultArtworkContrast;
+        set
+        {
+            var normalized = Enum.IsDefined(value) ? value : ArtworkContrast.DarkOnLight;
+            if (_defaultArtworkContrast == normalized) return;
+            _defaultArtworkContrast = normalized;
+            RaiseProperty();
+            RaiseDirtyState();
+        }
+    }
+    public IReadOnlyList<StoreArtworkContrastChoice> DefaultArtworkContrastOptions => StoreArtworkContrastChoices;
     private bool _printifyShopSelectionChanged;
     public bool PrintifyShopSelectionChanged
     {
@@ -425,13 +445,13 @@ public sealed class StoreNicheConfigurationViewModel : StoreConfigurationViewMod
 
     private bool CanManageScope => Scope.StoreId is not null && !Scope.IsStoreArchived && !Scope.IsCreatingNewStore;
     private void SetServiceStore() => _niches?.SetActiveWorkspace(Scope.WorkspaceId);
-    private StoreContext CurrentStoreContext() => new(EmptyToNull(Description), EmptyToNull(Notes), EmptyToNull(TargetMarket), EmptyToNull(BrandDirection), EmptyToNull(PlanningContext), EmptyToNull(Url), PrintifyShopId, PrintifyShopTitle);
+    private StoreContext CurrentStoreContext() => new(EmptyToNull(Description), EmptyToNull(Notes), EmptyToNull(TargetMarket), EmptyToNull(BrandDirection), EmptyToNull(PlanningContext), EmptyToNull(Url), PrintifyShopId, PrintifyShopTitle, DefaultArtworkContrast);
     private NicheContext CurrentNicheContext() => new(EmptyToNull(NicheDescription), EmptyToNull(NicheAudience), EmptyToNull(NicheHumorStyle), EmptyToNull(NicheVisualStyleGuidance), EmptyToNull(NicheConstraints), EmptyToNull(NicheRisks), EmptyToNull(NicheResearchNotes), EmptyToNull(NicheNotes));
-    private StoreDraft CurrentStoreDraft() => new(NewStoreName, Description, Notes, TargetMarket, BrandDirection, PlanningContext, Url, SelectedFulfillmentStrategy, PrintifyShopId, PrintifyShopTitle, PrintifyShopSelectionChanged);
+    private StoreDraft CurrentStoreDraft() => new(NewStoreName, Description, Notes, TargetMarket, BrandDirection, PlanningContext, Url, SelectedFulfillmentStrategy, PrintifyShopId, PrintifyShopTitle, PrintifyShopSelectionChanged, DefaultArtworkContrast);
     private NicheDraft CurrentNicheDraft() => new(NicheName, NicheDescription, NicheAudience, NicheHumorStyle, NicheVisualStyleGuidance, NicheConstraints, NicheRisks, NicheResearchNotes, NicheNotes);
-    private void ApplyStoreFields(StoreSummary? store) { NewStoreName = store?.Name ?? string.Empty; Description = store?.Context.Description ?? string.Empty; Notes = store?.Context.Notes ?? string.Empty; TargetMarket = store?.Context.TargetMarket ?? string.Empty; BrandDirection = store?.Context.BrandDirection ?? string.Empty; PlanningContext = store?.Context.PlanningContext ?? string.Empty; Url = store?.Context.Url ?? string.Empty; SelectedFulfillmentStrategy = store?.FulfillmentStrategy ?? FulfillmentStrategy.Manual; PrintifyShopId = store?.Context.PrintifyShopId; PrintifyShopTitle = store?.Context.PrintifyShopTitle; }
+    private void ApplyStoreFields(StoreSummary? store) { NewStoreName = store?.Name ?? string.Empty; Description = store?.Context.Description ?? string.Empty; Notes = store?.Context.Notes ?? string.Empty; TargetMarket = store?.Context.TargetMarket ?? string.Empty; BrandDirection = store?.Context.BrandDirection ?? string.Empty; PlanningContext = store?.Context.PlanningContext ?? string.Empty; Url = store?.Context.Url ?? string.Empty; SelectedFulfillmentStrategy = store?.FulfillmentStrategy ?? FulfillmentStrategy.Manual; PrintifyShopId = store?.Context.PrintifyShopId; PrintifyShopTitle = store?.Context.PrintifyShopTitle; DefaultArtworkContrast = store?.Context.DefaultArtworkContrast ?? ArtworkContrast.DarkOnLight; }
     private void ApplyNicheFields(NicheSummary? niche) { NicheName = niche?.Name ?? string.Empty; NicheDescription = niche?.Context.Description ?? string.Empty; NicheAudience = niche?.Context.Audience ?? string.Empty; NicheHumorStyle = niche?.Context.HumorStyle ?? string.Empty; NicheVisualStyleGuidance = niche?.Context.VisualStyleGuidance ?? string.Empty; NicheConstraints = niche?.Context.Constraints ?? string.Empty; NicheRisks = niche?.Context.Risks ?? string.Empty; NicheResearchNotes = niche?.Context.ResearchNotes ?? string.Empty; NicheNotes = niche?.Context.Notes ?? string.Empty; }
-    private void ClearStoreDraft() { NewStoreName = Description = Notes = TargetMarket = BrandDirection = PlanningContext = Url = string.Empty; SelectedFulfillmentStrategy = FulfillmentStrategy.Manual; PrintifyShopId = null; PrintifyShopTitle = null; }
+    private void ClearStoreDraft() { NewStoreName = Description = Notes = TargetMarket = BrandDirection = PlanningContext = Url = string.Empty; SelectedFulfillmentStrategy = FulfillmentStrategy.Manual; PrintifyShopId = null; PrintifyShopTitle = null; DefaultArtworkContrast = ArtworkContrast.DarkOnLight; }
     private void ClearNicheDraft() { NicheName = NicheDescription = NicheAudience = NicheHumorStyle = NicheVisualStyleGuidance = NicheConstraints = NicheRisks = NicheResearchNotes = NicheNotes = string.Empty; }
     private IReadOnlyList<NichePopulationField> BlankPopulationFields() { var f = new List<NichePopulationField>(); if (string.IsNullOrWhiteSpace(NicheDescription)) f.Add(NichePopulationField.Description); if (string.IsNullOrWhiteSpace(NicheAudience)) f.Add(NichePopulationField.Audience); if (string.IsNullOrWhiteSpace(NicheHumorStyle)) f.Add(NichePopulationField.HumorStyle); if (string.IsNullOrWhiteSpace(NicheVisualStyleGuidance)) f.Add(NichePopulationField.VisualStyleGuidance); if (string.IsNullOrWhiteSpace(NicheConstraints)) f.Add(NichePopulationField.Constraints); if (string.IsNullOrWhiteSpace(NicheNotes)) f.Add(NichePopulationField.Notes); return f; }
     private bool ApplySuggestion(NichePopulationField field, string value) { if (string.IsNullOrWhiteSpace(value)) return false; switch (field) { case NichePopulationField.Description when string.IsNullOrWhiteSpace(NicheDescription): NicheDescription = value; return true; case NichePopulationField.Audience when string.IsNullOrWhiteSpace(NicheAudience): NicheAudience = value; return true; case NichePopulationField.HumorStyle when string.IsNullOrWhiteSpace(NicheHumorStyle): NicheHumorStyle = value; return true; case NichePopulationField.VisualStyleGuidance when string.IsNullOrWhiteSpace(NicheVisualStyleGuidance): NicheVisualStyleGuidance = value; return true; case NichePopulationField.Constraints when string.IsNullOrWhiteSpace(NicheConstraints): NicheConstraints = value; return true; case NichePopulationField.Notes when string.IsNullOrWhiteSpace(NicheNotes): NicheNotes = value; return true; default: return false; } }
@@ -442,3 +462,5 @@ public sealed class StoreNicheConfigurationViewModel : StoreConfigurationViewMod
     private void RaisePopulation() { RaiseProperty(nameof(IsNichePopulationBusy)); RaiseProperty(nameof(NichePopulationStatusMessage)); RaiseProperty(nameof(HasNichePopulationStatus)); RaiseProperty(nameof(CanPopulateNiche)); }
     private void RaiseAll() { RaiseProperty(nameof(SelectedStore)); RaiseProperty(nameof(SelectedNiche)); RaiseProperty(nameof(IsCreatingNewStore)); RaiseProperty(nameof(IsCreatingNewNiche)); RaiseDirtyState(); RaisePopulation(); }
 }
+
+public sealed record StoreArtworkContrastChoice(ArtworkContrast Value, string Label);

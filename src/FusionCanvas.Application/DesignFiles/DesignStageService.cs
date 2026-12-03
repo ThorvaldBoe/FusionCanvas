@@ -13,6 +13,7 @@ using FusionCanvas.Application.Catalog;
 using FusionCanvas.Application.Mockups;
 using FusionCanvas.Application.ContentRisk;
 using FusionCanvas.Application.Listings;
+using FusionCanvas.Application.Stores;
 using System.Text.Json;
 
 namespace FusionCanvas.Application.DesignFiles;
@@ -54,7 +55,40 @@ public sealed class DesignStageService : IDesignStageService
     public async Task<DesignStageState> LoadDesignStageStateAsync(Guid itemId, CancellationToken cancellationToken = default)
     {
         var snapshot = await _repository.LoadAsync(cancellationToken).ConfigureAwait(false);
+        snapshot = await InitializeItemContrastFromStoreAsync(snapshot, itemId, cancellationToken).ConfigureAwait(false);
         return BuildState(snapshot, itemId);
+    }
+
+    private async Task<WorkspaceSnapshot> InitializeItemContrastFromStoreAsync(
+        WorkspaceSnapshot snapshot,
+        Guid itemId,
+        CancellationToken cancellationToken)
+    {
+        var item = snapshot.Items.SingleOrDefault(value => value.Id == itemId);
+        if (item is null) return snapshot;
+
+        var metadata = ItemMetadataCodec.ParseMetadata(item.MetadataJson);
+        if (Enum.TryParse<ArtworkContrast>(metadata.GetValueOrDefault(ItemMetadataCodec.ArtworkContrastKey), out var savedContrast)
+            && Enum.IsDefined(savedContrast))
+            return snapshot;
+
+        var store = snapshot.Stores.SingleOrDefault(value => value.Id == item.StoreId);
+        var contrast = StoreArtworkSettingsCodec.GetDefaultArtworkContrast(store?.MetadataJson);
+        if (!ItemWorkflowPolicy.CanPerformOperation(item, ItemOperationKind.DesignStage).IsAllowed)
+            return snapshot;
+
+        metadata[ItemMetadataCodec.ArtworkContrastKey] = contrast.ToString();
+        var updatedItem = item with
+        {
+            MetadataJson = ItemMetadataCodec.SerializeMetadata(metadata),
+            UpdatedAt = _clock()
+        };
+        var updated = snapshot with
+        {
+            Items = [.. snapshot.Items.Where(value => value.Id != itemId), updatedItem]
+        };
+        await _repository.SaveAsync(updated, cancellationToken).ConfigureAwait(false);
+        return updated;
     }
 
     public async Task<DesignStageResult> SelectConfigurationAsync(Guid itemId, Guid offeringId, CancellationToken cancellationToken = default)
@@ -1493,8 +1527,9 @@ public sealed class DesignStageService : IDesignStageService
                 ? savedTransparentBackground
                 : (bool?)null;
         var artworkContrast = Enum.TryParse<ArtworkContrast>(itemMetadata.GetValueOrDefault(ItemMetadataCodec.ArtworkContrastKey), out var savedArtworkContrast)
-            ? savedArtworkContrast
-            : ArtworkContrast.DarkOnLight;
+            && Enum.IsDefined(savedArtworkContrast)
+                ? savedArtworkContrast
+                : StoreArtworkSettingsCodec.GetDefaultArtworkContrast(store?.MetadataJson);
         var includeSllCompositionGuidance = bool.TryParse(itemMetadata.GetValueOrDefault(ItemMetadataCodec.ArtworkIncludeSllCompositionGuidanceKey), out var savedIncludeSllCompositionGuidance)
             && savedIncludeSllCompositionGuidance;
         var defaultArtworkAreaId = persistedArtworkTargetId
