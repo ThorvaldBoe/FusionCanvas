@@ -22,13 +22,16 @@ public sealed class ImageSharpGlobalColorRemovalProcessor : IGlobalColorRemovalP
 
     public async Task<GlobalColorRemovalRasterPreview> PreviewAsync(
         Stream source,
+        IReadOnlyList<GlobalColorRemovalParameters> stagedParameters,
         GlobalColorRemovalParameters parameters,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(stagedParameters);
         ArgumentNullException.ThrowIfNull(parameters);
 
         using var image = await LoadAsync(source, cancellationToken).ConfigureAwait(false);
+        ApplyStagedRemovals(image, stagedParameters, cancellationToken, out _, out _);
         var mask = BuildMask(image, parameters, cancellationToken, out var matchedPixelCount, out var visiblePixelCount);
         using var overlay = image.Clone();
         ApplyOverlay(overlay, mask, cancellationToken);
@@ -41,17 +44,29 @@ public sealed class ImageSharpGlobalColorRemovalProcessor : IGlobalColorRemovalP
             visiblePixelCount);
     }
 
+    public async Task<byte[]> RenderDraftAsync(
+        Stream source,
+        IReadOnlyList<GlobalColorRemovalParameters> stagedParameters,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(stagedParameters);
+
+        using var image = await LoadAsync(source, cancellationToken).ConfigureAwait(false);
+        ApplyStagedRemovals(image, stagedParameters, cancellationToken, out _, out _);
+        return await EncodePngAsync(image, cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<GlobalColorRemovalRasterResult> ApplyAsync(
         Stream source,
-        GlobalColorRemovalParameters parameters,
+        IReadOnlyList<GlobalColorRemovalParameters> parameters,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(parameters);
 
         using var image = await LoadAsync(source, cancellationToken).ConfigureAwait(false);
-        var mask = BuildMask(image, parameters, cancellationToken, out var matchedPixelCount, out var visiblePixelCount);
-        ApplyTransparency(image, mask, cancellationToken);
+        ApplyStagedRemovals(image, parameters, cancellationToken, out var matchedPixelCount, out var visiblePixelCount);
         var bytes = await EncodePngAsync(image, cancellationToken).ConfigureAwait(false);
         return new GlobalColorRemovalRasterResult(
             bytes,
@@ -65,6 +80,7 @@ public sealed class ImageSharpGlobalColorRemovalProcessor : IGlobalColorRemovalP
         Stream source,
         int x,
         int y,
+        IReadOnlyList<GlobalColorRemovalParameters> stagedParameters,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -74,6 +90,7 @@ public sealed class ImageSharpGlobalColorRemovalProcessor : IGlobalColorRemovalP
         }
 
         using var image = await LoadAsync(source, cancellationToken).ConfigureAwait(false);
+        ApplyStagedRemovals(image, stagedParameters, cancellationToken, out _, out _);
         if (x >= image.Width || y >= image.Height)
         {
             throw new ArgumentOutOfRangeException(nameof(x), "The image coordinate is outside the source image.");
@@ -84,6 +101,46 @@ public sealed class ImageSharpGlobalColorRemovalProcessor : IGlobalColorRemovalP
         return pixel.A == 0
             ? null
             : new GlobalColorRemovalColor(pixel.R, pixel.G, pixel.B);
+    }
+
+    private static void ApplyStagedRemovals(
+        Image<Rgba32> image,
+        IReadOnlyList<GlobalColorRemovalParameters> parameters,
+        CancellationToken cancellationToken,
+        out int matchedPixelCount,
+        out int visiblePixelCount)
+    {
+        var initialVisiblePixelCount = 0;
+        var totalMatchedPixelCount = 0;
+        foreach (var parameter in parameters)
+        {
+            var mask = BuildMask(image, parameter, cancellationToken, out var matched, out var visible);
+            initialVisiblePixelCount = parameters.Count == 0 ? visible : Math.Max(initialVisiblePixelCount, visible + totalMatchedPixelCount);
+            totalMatchedPixelCount += matched;
+            ApplyTransparency(image, mask, cancellationToken);
+        }
+
+        if (parameters.Count == 0)
+            initialVisiblePixelCount = CountVisiblePixels(image, cancellationToken);
+
+        matchedPixelCount = totalMatchedPixelCount;
+        visiblePixelCount = initialVisiblePixelCount;
+    }
+
+    private static int CountVisiblePixels(Image<Rgba32> image, CancellationToken cancellationToken)
+    {
+        var count = 0;
+        image.ProcessPixelRows(accessor =>
+        {
+            for (var y = 0; y < accessor.Height; y++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                foreach (var pixel in accessor.GetRowSpan(y))
+                    if (pixel.A > 0) count++;
+            }
+        });
+
+        return count;
     }
 
     private static async Task<Image<Rgba32>> LoadAsync(Stream source, CancellationToken cancellationToken)

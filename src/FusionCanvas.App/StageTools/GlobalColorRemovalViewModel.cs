@@ -13,6 +13,7 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
     private readonly Guid _itemId;
     private readonly Guid _assetId;
     private readonly CancellationTokenSource _lifetimeCts = new();
+    private readonly List<GlobalColorRemovalParameters> _stagedRemovals = [];
     private CancellationTokenSource? _previewCts;
     private CancellationTokenSource? _applyCts;
     private Stream? _sourceStream;
@@ -51,6 +52,14 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
         IsReadOnly = isReadOnly;
         CatalogPreviewColors = new ObservableCollection<PreviewBackgroundColorOptionViewModel>(
             (catalogPreviewColors ?? []).Select(value => new PreviewBackgroundColorOptionViewModel(value)));
+        QuickPreviewColors = new ObservableCollection<PreviewBackgroundColorOptionViewModel>(
+        [
+            new("Black", "#000000"),
+            new("White", "#FFFFFF"),
+            new("Dark blue", "#1E3A8A"),
+            new("Dark green", "#166534"),
+            new("Dark red", "#991B1B")
+        ]);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -99,6 +108,8 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
 
     public ObservableCollection<PreviewBackgroundColorOptionViewModel> CatalogPreviewColors { get; }
 
+    public ObservableCollection<PreviewBackgroundColorOptionViewModel> QuickPreviewColors { get; }
+
     public bool HasCatalogPreviewColors => CatalogPreviewColors.Count > 0;
 
     public bool HasNoCatalogPreviewColors => CatalogPreviewColors.Count == 0;
@@ -134,7 +145,9 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
 
     public bool IsPlacementDirty => _placementDirty;
 
-    public bool IsDirty => HasPickedColor || IsPlacementDirty;
+    public bool IsDirty => _stagedRemovals.Count > 0 || IsPlacementDirty;
+
+    public int StagedRemovalCount => _stagedRemovals.Count;
 
     public bool IsArtworkAdjustmentEnabled => HasVisibleArtwork && !IsReadOnly;
 
@@ -152,6 +165,7 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
             _pickedColorHex = normalized;
             OnPropertyChanged();
             OnPropertyChanged(nameof(CanUseHexColor));
+            OnPropertyChanged(nameof(CanRemoveColor));
             if (GlobalColorRemovalColor.TryParse(normalized, out var color))
             {
                 SetPickedColor(color, updateText: false);
@@ -164,6 +178,7 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
                 OnPropertyChanged(nameof(WarningMessage));
                 OnPropertyChanged(nameof(StatusMessage));
                 OnPropertyChanged(nameof(CanApply));
+                OnPropertyChanged(nameof(CanRemoveColor));
                 OnPropertyChanged(nameof(IsDirty));
             }
             else
@@ -190,6 +205,7 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
 
             _tolerancePercent = normalized;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(CanRemoveColor));
             QueuePreviewRefresh();
         }
     }
@@ -212,12 +228,15 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
             OnPropertyChanged();
             OnPropertyChanged(nameof(CanApply));
             OnPropertyChanged(nameof(CanUseHexColor));
+            OnPropertyChanged(nameof(CanRemoveColor));
         }
     }
 
     public bool CanApply => !IsReadOnly && !IsBusy
         && (!IsPlacementDirty || DraftBoundsIntersectCanvas())
-        && (HasValidColorPreview || (IsPlacementDirty && _pickedColor is null));
+        && (_stagedRemovals.Count > 0 || IsPlacementDirty);
+
+    public bool CanRemoveColor => !IsReadOnly && !IsBusy && HasValidColorPreview;
 
     private bool HasValidColorPreview => _pickedColor is not null
         && _preview is { HasMatches: true, LeavesVisibleArtwork: true };
@@ -247,6 +266,9 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
 
             if (!HasPickedColor)
             {
+                if (_stagedRemovals.Count > 0)
+                    return $"{_stagedRemovals.Count} color removal{(_stagedRemovals.Count == 1 ? "" : "s")} staged. Pick another color or apply the draft.";
+
                 return IsPlacementDirty
                     ? "Artwork placement changed. Apply to save the edit, or choose a color to remove."
                     : "Drag the blue bounds to move or scale the artwork. Ctrl-click a visible pixel or enter a hex color to remove it.";
@@ -337,7 +359,7 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
             return;
         }
 
-        var result = await _service.SampleColorAsync(_itemId, _assetId, x, y, cancellationToken).ConfigureAwait(true);
+        var result = await _service.SampleDraftColorAsync(_itemId, _assetId, x, y, _stagedRemovals.ToArray(), cancellationToken).ConfigureAwait(true);
         if (!result.Succeeded || result.Color is not { } color)
         {
             ErrorMessage = result.Error;
@@ -378,13 +400,10 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
         ErrorMessage = null;
         try
         {
-            var parameters = _pickedColor is { } color && _preview is { HasMatches: true, LeavesVisibleArtwork: true }
-                ? new GlobalColorRemovalParameters(color, _tolerancePercent / 100d)
-                : null;
             var result = await _service.ApplyEditsAsync(
                 _itemId,
                 _assetId,
-                parameters,
+                _stagedRemovals.ToArray(),
                 IsPlacementDirty ? _draftBounds : null,
                 applyCts.Token).ConfigureAwait(true);
             if (!result.Succeeded)
@@ -448,6 +467,64 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
         }
     }
 
+    public void SelectQuickPreviewColor(string hex) => SelectCatalogPreviewColor(hex);
+
+    public async Task StageRemovalAsync(CancellationToken cancellationToken = default)
+    {
+        if (!CanRemoveColor || _pickedColor is not { } color)
+            return;
+
+        var parameters = new GlobalColorRemovalParameters(color, _tolerancePercent / 100d);
+        var proposedRemovals = _stagedRemovals.Append(parameters).ToArray();
+        var operationCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetimeCts.Token);
+        _applyCts = operationCts;
+        IsBusy = true;
+        ErrorMessage = null;
+        try
+        {
+            var result = await _service.RenderDraftAsync(
+                _itemId,
+                _assetId,
+                proposedRemovals,
+                operationCts.Token).ConfigureAwait(true);
+            if (!result.Succeeded || result.Content is null)
+            {
+                ErrorMessage = result.Error;
+                return;
+            }
+
+            _stagedRemovals.Add(parameters);
+            ReplaceSourceBitmap(result.Content);
+            _pickedColor = null;
+            _pickedColorHex = string.Empty;
+            ClearColorPreview();
+            OnPropertyChanged(nameof(PickedColorHex));
+            OnPropertyChanged(nameof(CanUseHexColor));
+            OnPropertyChanged(nameof(HasPickedColor));
+            OnPropertyChanged(nameof(WarningMessage));
+            OnPropertyChanged(nameof(StagedRemovalCount));
+            OnPropertyChanged(nameof(IsDirty));
+            OnPropertyChanged(nameof(CanApply));
+            OnPropertyChanged(nameof(CanRemoveColor));
+            OnPropertyChanged(nameof(StatusMessage));
+        }
+        catch (OperationCanceledException) when (operationCts.IsCancellationRequested)
+        {
+            ErrorMessage = "The color removal was cancelled.";
+        }
+        catch (Exception exception)
+        {
+            ErrorMessage = $"The color removal could not be staged. {exception.Message}";
+        }
+        finally
+        {
+            if (ReferenceEquals(_applyCts, operationCts))
+                _applyCts = null;
+            operationCts.Dispose();
+            IsBusy = false;
+        }
+    }
+
     private void SetBackgroundComponent(ref double component, double value, string propertyName)
     {
         var normalized = Math.Clamp(Math.Round(value, MidpointRounding.AwayFromZero), 0, 255);
@@ -475,6 +552,8 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
         OnPropertyChanged(nameof(BackgroundGreen));
         OnPropertyChanged(nameof(BackgroundBlue));
         foreach (var option in CatalogPreviewColors)
+            option.SetSelected(HasSameRgb(option.Hex, color));
+        foreach (var option in QuickPreviewColors)
             option.SetSelected(HasSameRgb(option.Hex, color));
     }
 
@@ -548,6 +627,7 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
         OnPropertyChanged(nameof(WarningMessage));
         OnPropertyChanged(nameof(StatusMessage));
         OnPropertyChanged(nameof(CanApply));
+        OnPropertyChanged(nameof(CanRemoveColor));
         OnPropertyChanged(nameof(IsDirty));
     }
 
@@ -572,6 +652,7 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
         OnPropertyChanged(nameof(VisiblePixelCount));
         OnPropertyChanged(nameof(StatusMessage));
         OnPropertyChanged(nameof(CanApply));
+        OnPropertyChanged(nameof(CanRemoveColor));
     }
 
     private void CancelPendingPreview()
@@ -608,9 +689,10 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
         IsBusy = true;
         try
         {
-            var result = await _service.PreviewAsync(
+            var result = await _service.PreviewDraftAsync(
                 _itemId,
                 _assetId,
+                _stagedRemovals.ToArray(),
                 new GlobalColorRemovalParameters(color, _tolerancePercent / 100d),
                 operationToken).ConfigureAwait(true);
             if (generation != Volatile.Read(ref _previewGeneration) || operationToken.IsCancellationRequested)
@@ -632,6 +714,7 @@ public sealed class GlobalColorRemovalViewModel : INotifyPropertyChanged, IDispo
             OnPropertyChanged(nameof(VisiblePixelCount));
             OnPropertyChanged(nameof(StatusMessage));
             OnPropertyChanged(nameof(CanApply));
+            OnPropertyChanged(nameof(CanRemoveColor));
         }
         catch (OperationCanceledException)
         {

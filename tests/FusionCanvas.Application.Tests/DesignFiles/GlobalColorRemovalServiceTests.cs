@@ -44,6 +44,7 @@ public sealed class GlobalColorRemovalServiceTests
         Assert.Contains(repository.Snapshot.AssetLinks, link => link.AssetId == fixture.DerivedAssetId && link.EntityId == fixture.Item.Id);
         Assert.Equal("assets/design - edited.png", result.Asset.WorkspaceRelativePath);
         Assert.Equal(1, files.SaveCount);
+        Assert.Equal(new GlobalColorRemovalColor(0, 0, 0), Assert.Single(processor.AppliedParameters).Color);
     }
 
     [Fact]
@@ -94,11 +95,12 @@ public sealed class GlobalColorRemovalServiceTests
         });
         var files = new MemoryFiles();
         var artworkProcessor = new StubArtworkImageProcessor();
+        var colorProcessor = new StubProcessor { ApplyResult = new GlobalColorRemovalRasterResult([3, 4], 1, 1, 1, 2) };
         var service = new GlobalColorRemovalService(
             repository,
             files,
             files,
-            new StubProcessor { ApplyResult = new GlobalColorRemovalRasterResult([3, 4], 1, 1, 1, 2) },
+            colorProcessor,
             artworkImageProcessor: artworkProcessor,
             newId: () => fixture.DerivedAssetId);
 
@@ -106,13 +108,14 @@ public sealed class GlobalColorRemovalServiceTests
         var result = await service.ApplyEditsAsync(
             fixture.Item.Id,
             fixture.SourceAsset.Id,
-            new GlobalColorRemovalParameters(new(10, 20, 30), 0.2),
+            [new GlobalColorRemovalParameters(new(10, 20, 30), 0.2)],
             targetBounds,
             TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded, result.Error);
         Assert.Equal(1, result.MatchedPixelCount);
         Assert.Equal(new byte[] { 3, 4 }, artworkProcessor.TransformInput);
+        Assert.Equal(new GlobalColorRemovalColor(10, 20, 30), Assert.Single(colorProcessor.AppliedParameters).Color);
         Assert.Equal(targetBounds, artworkProcessor.TargetBounds);
         Assert.Equal(1, files.SaveCount);
         Assert.Equal(new byte[] { 9, 8 }, files.LastSavedContent);
@@ -264,6 +267,7 @@ public sealed class GlobalColorRemovalServiceTests
     private sealed class StubProcessor : IGlobalColorRemovalProcessor
     {
         public GlobalColorRemovalRasterResult ApplyResult { get; init; } = new([], 1, 1, 0, 0);
+        public IReadOnlyList<GlobalColorRemovalParameters> AppliedParameters { get; private set; } = [];
         public Exception? ValidationFailure { get; init; }
 
         public Task ValidateAsync(Stream source, CancellationToken cancellationToken = default) =>
@@ -271,13 +275,19 @@ public sealed class GlobalColorRemovalServiceTests
                 ? Task.CompletedTask
                 : Task.FromException(ValidationFailure);
 
-        public Task<GlobalColorRemovalRasterPreview> PreviewAsync(Stream source, GlobalColorRemovalParameters parameters, CancellationToken cancellationToken = default) =>
+        public Task<GlobalColorRemovalRasterPreview> PreviewAsync(Stream source, IReadOnlyList<GlobalColorRemovalParameters> stagedParameters, GlobalColorRemovalParameters parameters, CancellationToken cancellationToken = default) =>
             Task.FromResult(new GlobalColorRemovalRasterPreview([], 1, 1, 0, 0));
 
-        public Task<GlobalColorRemovalRasterResult> ApplyAsync(Stream source, GlobalColorRemovalParameters parameters, CancellationToken cancellationToken = default) =>
-            Task.FromResult(ApplyResult);
+        public Task<byte[]> RenderDraftAsync(Stream source, IReadOnlyList<GlobalColorRemovalParameters> stagedParameters, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Array.Empty<byte>());
 
-        public Task<GlobalColorRemovalColor?> SampleAsync(Stream source, int x, int y, CancellationToken cancellationToken = default) =>
+        public Task<GlobalColorRemovalRasterResult> ApplyAsync(Stream source, IReadOnlyList<GlobalColorRemovalParameters> parameters, CancellationToken cancellationToken = default)
+        {
+            AppliedParameters = parameters;
+            return Task.FromResult(ApplyResult);
+        }
+
+        public Task<GlobalColorRemovalColor?> SampleAsync(Stream source, int x, int y, IReadOnlyList<GlobalColorRemovalParameters> stagedParameters, CancellationToken cancellationToken = default) =>
             Task.FromResult<GlobalColorRemovalColor?>(new(0, 0, 0));
     }
 

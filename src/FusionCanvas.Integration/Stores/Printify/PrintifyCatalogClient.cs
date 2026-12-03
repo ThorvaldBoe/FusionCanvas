@@ -429,9 +429,28 @@ public sealed class PrintifyCatalogClient : IPrintifyCatalogClient
         return options.EnumerateArray().Select(option => new PrintifyCatalogOption(
             RequiredString(option, "name"), OptionalString(option, "type") ?? "other",
             option.TryGetProperty("values", out var values) && values.ValueKind == JsonValueKind.Array
-                ? values.EnumerateArray().Select(value => new PrintifyCatalogOptionValue(RequiredInt(value, "id"), RequiredString(value, "title"), OptionalString(value, "hex") ?? OptionalString(value, "hex_color"))).ToList()
+                ? values.EnumerateArray().Select(value => new PrintifyCatalogOptionValue(RequiredInt(value, "id"), RequiredString(value, "title"), ReadOptionValueHex(value))).ToList()
                 : throw new JsonException())).ToList();
     }
+
+    private static string? ReadOptionValueHex(JsonElement value)
+    {
+        var legacyHex = OptionalString(value, "hex") ?? OptionalString(value, "hex_color");
+        if (IsValidHexColor(legacyHex))
+            return legacyHex;
+
+        if (!value.TryGetProperty("colors", out var colors) || colors.ValueKind != JsonValueKind.Array)
+            return null;
+
+        return colors.EnumerateArray()
+            .Where(color => color.ValueKind == JsonValueKind.String)
+            .Select(color => color.GetString())
+            .FirstOrDefault(IsValidHexColor);
+    }
+
+    private static bool IsValidHexColor(string? value) => value is { Length: 7 or 4 }
+        && value[0] == '#'
+        && value[1..].All(Uri.IsHexDigit);
 
     private static List<PrintifyCatalogVariant> ParseProductVariants(JsonElement item)
     {
