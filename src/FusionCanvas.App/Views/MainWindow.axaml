@@ -1025,59 +1025,6 @@
                                  AutomationProperties.Name="Printify out-of-stock policy" />
                       <TextBlock Text="Fixed retail price" FontWeight="SemiBold" />
                       <TextBox Text="{Binding PrintifyTool.PriceAmount, Mode=TwoWay}" AutomationProperties.Name="Printify fixed retail price" />
-                      <Border IsVisible="{Binding PrintifyTool.HasListingColors}"
-                              Padding="{DynamicResource Token.Layout.PreviewPadding}"
-                              Background="{DynamicResource PanelSurfaceBrush}"
-                              BorderBrush="{DynamicResource SubtleBorderBrush}"
-                              BorderThickness="1" CornerRadius="4">
-                        <StackPanel Spacing="{DynamicResource Token.Spacing.InlineGap}">
-                          <TextBlock Text="Listing Colors" FontWeight="SemiBold" />
-                          <ItemsControl ItemsSource="{Binding PrintifyTool.UnresolvedListingColors}">
-                            <ItemsControl.ItemTemplate>
-                              <DataTemplate x:DataType="stageTools:UnresolvedListingColorViewModel">
-                                <StackPanel Spacing="{DynamicResource Token.Spacing.Gap.Tight}">
-                                  <TextBlock Text="{Binding Label, StringFormat='Unresolved imported Color: {0}'}" Foreground="{DynamicResource WarningTextBrush}" />
-                                  <ComboBox ItemsSource="{Binding Candidates}" SelectedItem="{Binding SelectedCandidate, Mode=TwoWay}"
-                                            DisplayMemberBinding="{Binding Name}" PlaceholderText="Choose the matching provider Color"
-                                            AutomationProperties.Name="Resolve imported Listing Color" />
-                                </StackPanel>
-                              </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                          </ItemsControl>
-                          <TextBlock Text="Favorites" Foreground="{DynamicResource SecondaryTextBrush}" />
-                          <ItemsControl ItemsSource="{Binding PrintifyTool.ListingFavoriteColors}">
-                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="{DynamicResource Token.Spacing.Gap.Tight}" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                              <DataTemplate x:DataType="stageTools:ListingColorChoiceViewModel">
-                                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Token.Spacing.InlineGap}">
-                                  <ToggleButton Grid.Column="0" Content="{Binding Name}" IsChecked="{Binding IsSelected, Mode=OneWay}"
-                                                Command="{Binding $parent[ItemsControl].DataContext.PrintifyTool.ToggleFavoriteListingColorCommand}"
-                                                CommandParameter="{Binding}" Classes="compactChip" IsEnabled="{Binding CanSelect}"
-                                                AutomationProperties.Name="{Binding Name, StringFormat='Select {0} color'}" />
-                                  <ComboBox Grid.Column="1" ItemsSource="{Binding ArtworkVariants}"
-                                            SelectedItem="{Binding SelectedArtworkVariant, Mode=TwoWay}"
-                                            IsEnabled="{Binding IsSelected}" DisplayMemberBinding="{Binding Name}"
-                                            AutomationProperties.Name="{Binding Name, StringFormat='Artwork for {0}'}" />
-                                  <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding AvailabilityLabel}"
-                                             Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11" />
-                                </Grid>
-                              </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                          </ItemsControl>
-                          <Button x:Name="ListingMoreOptionsButton" Content="More Options" Command="{Binding PrintifyTool.ShowMoreOptionsCommand}"
-                                  IsEnabled="{Binding PrintifyTool.CanShowMoreOptions}"
-                                  HorizontalAlignment="Left" AutomationProperties.AutomationId="Listing.MoreOptions" />
-                          <TextBlock Text="{Binding PrintifyTool.PreviewColorSummary}"
-                                     Foreground="{DynamicResource SecondaryTextBrush}" />
-                          <Grid Width="260" Height="130">
-                            <Border CornerRadius="4" Background="{Binding PrintifyTool.PreviewSwatchBrush}"
-                                    AutomationProperties.Name="Approximate flat Color swatch preview" />
-                            <Image Source="{Binding PrintifyTool.PreviewArtworkBitmap}" Stretch="Uniform" Margin="12"
-                                   IsVisible="{Binding PrintifyTool.HasPreviewArtwork}"
-                                   AutomationProperties.Name="Artwork preview over the approximate flat Color swatch" />
-                          </Grid>
-                        </StackPanel>
-                      </Border>
                       <TextBlock Text="{Binding PrintifyTool.VariantSummary}" Foreground="{DynamicResource SecondaryTextBrush}" />
                       <TextBlock Text="{Binding PrintifyTool.ArtworkSummary}" Foreground="{DynamicResource SecondaryTextBrush}" />
                       <TextBlock Text="{Binding PrintifyTool.ErrorMessage}"
@@ -2221,6 +2168,58 @@
                                  TextWrapping="Wrap"
                                  FontSize="{DynamicResource Token.Typography.Caption}"
                                  Foreground="{DynamicResource SecondaryTextBrush}" />
+                      <Border IsVisible="{Binding PrintifyTool.HasListingColors}"
+                              Padding="{DynamicResource Token.Layout.PreviewPadding}"
+                              Background="{DynamicResource PanelSurfaceBrush}"
+                              BorderBrush="{DynamicResource SubtleBorderBrush}"
+                              BorderThickness="1" CornerRadius="4">
+                        <StackPanel Spacing="{DynamicResource Token.Spacing.InlineGap}">
+                          <TextBlock Text="Product Colors" FontWeight="SemiBold" />
+                          <ItemsControl ItemsSource="{Binding PrintifyTool.UnresolvedListingColors}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="stageTools:UnresolvedListingColorViewModel">
+                                <StackPanel Spacing="{DynamicResource Token.Spacing.Gap.Tight}">
+                                  <TextBlock Text="{Binding Label, StringFormat='Unresolved imported Color: {0}'}" Foreground="{DynamicResource WarningTextBrush}" />
+                                  <ComboBox ItemsSource="{Binding Candidates}" SelectedItem="{Binding SelectedCandidate, Mode=TwoWay}"
+                                            DisplayMemberBinding="{Binding Name}" PlaceholderText="Choose the matching provider Color"
+                                            AutomationProperties.Name="Resolve imported Listing Color" />
+                                </StackPanel>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <ItemsControl ItemsSource="{Binding PrintifyTool.ListingFavoriteColors}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="{DynamicResource Token.Spacing.Gap.Tight}" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="stageTools:ListingColorChoiceViewModel">
+                                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Token.Spacing.InlineGap}">
+                                  <ToggleButton Grid.Column="0" Content="{Binding Name}" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                Command="{Binding $parent[ItemsControl].DataContext.PrintifyTool.ToggleFavoriteListingColorCommand}"
+                                                CommandParameter="{Binding}" Classes="compactChip" IsEnabled="{Binding CanSelect}"
+                                                AutomationProperties.Name="{Binding Name, StringFormat='Select {0} color'}" />
+                                  <ComboBox Grid.Column="1" ItemsSource="{Binding ArtworkVariants}"
+                                            SelectedItem="{Binding SelectedArtworkVariant, Mode=TwoWay}"
+                                            IsEnabled="{Binding IsSelected}" DisplayMemberBinding="{Binding Name}"
+                                            AutomationProperties.Name="{Binding Name, StringFormat='Artwork for {0}'}" />
+                                  <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding AvailabilityLabel}"
+                                             Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11" />
+                                </Grid>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <Button x:Name="ListingMoreOptionsButton" Content="More Options" Command="{Binding PrintifyTool.ShowMoreOptionsCommand}"
+                                  IsEnabled="{Binding PrintifyTool.CanShowMoreOptions}"
+                                  HorizontalAlignment="Left" AutomationProperties.AutomationId="Listing.MoreOptions" />
+                          <TextBlock Text="{Binding PrintifyTool.PreviewColorSummary}"
+                                     Foreground="{DynamicResource SecondaryTextBrush}" />
+                          <Grid Width="260" Height="130">
+                            <Border CornerRadius="4" Background="{Binding PrintifyTool.PreviewSwatchBrush}"
+                                    AutomationProperties.Name="Approximate flat Color swatch preview" />
+                            <Image Source="{Binding PrintifyTool.PreviewArtworkBitmap}" Stretch="Uniform" Margin="12"
+                                   IsVisible="{Binding PrintifyTool.HasPreviewArtwork}"
+                                   AutomationProperties.Name="Artwork preview over the approximate flat Color swatch" />
+                          </Grid>
+                        </StackPanel>
+                      </Border>
                       <TextBlock Text="Mockup template" FontWeight="SemiBold" />
                       <ComboBox ItemsSource="{Binding ListingTool.Templates}"
                                 SelectedItem="{Binding ListingTool.SelectedTemplate, Mode=TwoWay}"
