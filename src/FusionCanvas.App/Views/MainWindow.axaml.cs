@@ -747,7 +747,7 @@ public partial class MainWindow : Window
         if (DataContext is not MainWindowViewModel vm || sender is not Button { Tag: Guid rowId })
             return;
         vm.DesignTool.RequestRemoveSpecificRow(rowId);
-        DesignRemovalConfirmationPanel.BringIntoView();
+        BringDesignRemovalConfirmationIntoView();
     }
 
     private void OnSlotDragOver(object? sender, DragEventArgs e)
@@ -887,7 +887,7 @@ public partial class MainWindow : Window
             return;
 
         vm.DesignTool.RequestRemoveSlotImage(rowVM.RowId, slot.DesignAreaId);
-        DesignRemovalConfirmationPanel.BringIntoView();
+        BringDesignRemovalConfirmationIntoView();
     }
 
     private async void OnExportSlotImage(object? sender, RoutedEventArgs e)
@@ -1016,7 +1016,18 @@ public partial class MainWindow : Window
         if (slot?.AssetId is null)
             return;
         vm.DesignTool.RequestRemoveSupportingImage(slot.AssetId.Value);
-        DesignRemovalConfirmationPanel.BringIntoView();
+        BringDesignRemovalConfirmationIntoView();
+    }
+
+    private void BringDesignRemovalConfirmationIntoView()
+    {
+        // Let the IsVisible binding and layout update before calculating the
+        // panel's bounds for the containing ScrollViewer.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (DesignRemovalConfirmationPanel.IsVisible)
+                DesignRemovalConfirmationPanel.BringIntoView();
+        }, DispatcherPriority.Loaded);
     }
 
     private static DesignSlotViewModel? FindSupportingImageViewModel(object? sender)

@@ -868,11 +868,14 @@ public class DesignStageToolHeadlessTests
                 .OfType<Border>()
                 .Where(border => border.Name == "DesignRemovalConfirmationPanel"));
             var designScrollViewer = Assert.Single(confirmationPanel.GetVisualAncestors().OfType<ScrollViewer>());
-            var confirmationOrigin = confirmationPanel.TranslatePoint(new Point(0, 0), designScrollViewer);
-            Assert.NotNull(confirmationOrigin);
-            Assert.True(confirmationOrigin.Value.Y >= 0
-                && confirmationOrigin.Value.Y + confirmationPanel.Bounds.Height <= designScrollViewer.Viewport.Height,
-                "The removal confirmation should be scrolled into view after the Remove action.");
+            await HeadlessUiWait.UntilAsync(() =>
+            {
+                window.UpdateLayout();
+                var confirmationOrigin = confirmationPanel.TranslatePoint(new Point(0, 0), designScrollViewer);
+                return confirmationOrigin is { } point
+                    && point.Y >= 0
+                    && point.Y + confirmationPanel.Bounds.Height <= designScrollViewer.Viewport.Height;
+            }, "the removal confirmation scrolls into view");
 
             var confirmButton = Assert.Single(window.GetVisualDescendants()
                 .OfType<Button>()
